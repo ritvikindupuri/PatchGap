@@ -51,7 +51,8 @@ def export_tickets(gaps: list[dict[str, Any]], system: str, dest: str | Path) ->
     d.mkdir(parents=True, exist_ok=True)
     if system == "jira":
         p = d / "jira-import.csv"
-        p.write_text(jira_csv(tickets), encoding="utf-8")
+        with p.open("w", encoding="utf-8", newline="") as fh:
+            fh.write(jira_csv(tickets))
     elif system == "github":
         p = d / "github-issues.json"
         p.write_text(json.dumps([{"title": t["title"], "body": t["body"], "labels": t["labels"]} for t in tickets], indent=2), encoding="utf-8")

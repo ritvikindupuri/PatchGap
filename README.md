@@ -74,6 +74,9 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
 * **Built-In AI Assistant:**
   A tool-using assistant answers questions about gaps, findings, rules and replay results, and can propose a detection draft that must pass the same validation. It uses Google Gemini (`gemini-3.5-flash-lite`) when a key is set, can optionally use OpenAI, and falls back to a deterministic offline mode. It only advises and drafts and never deploys anything.
 
+* **MCP Server for AI Assistants:**
+  A local Model Context Protocol server lets assistants such as Claude Desktop, Cursor and VS Code search findings, inspect patch gaps, read detection rules and compensating controls, and look up KEV and EPSS data. Optional state-changing tools import reports, run scans and open gaps, and a read-only mode turns them off. The server runs over stdio without opening a network port and redacts credentials from its responses.
+
 * **Local Dashboard:**
   `patchgap ui` serves a dashboard for working through patch gaps, reviewing findings and scanner sources, managing integrations and talking to the assistant. Charts show detection coverage, gaps by priority, upcoming deadlines, and findings by severity and scanner.
 
@@ -93,7 +96,7 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
 4. **Draft Detections and Controls:** Open gaps go to the **Rule Builder**, which selects a CVE-specific or class-level template, or records that no reliable detection exists, and proposes matching compensating controls.
 5. **Validate the Rules:** The **Rule Validator** evaluates each drafted rule with the Sigma engine against attack-like and benign events and converts it with pySigma. Only rules that pass are marked validated.
 6. **Replay Historical Logs:** Validated rules are handed to **Log Replay**, which runs them over **Historical Logs** for the affected asset and flags possible earlier exploitation. Ingest records and flagged events are written to the **Audit Trail**.
-7. **Export to Existing Tools:** Validated rules, controls, the report and owner tickets are exported for **SIEM and Ticketing**. Analysts work through the **Analyst Workspace** (CLI, dashboard and AI assistant), and nothing is deployed to production automatically.
+7. **Export to Existing Tools:** Validated rules, controls, the report and owner tickets are exported for **SIEM and Ticketing**. Analysts work through the **Analyst Workspace** (CLI, dashboard and AI assistant) or an external **MCP Client** connected to the local **MCP Server**, and nothing is deployed to production automatically.
 
 ---
 
@@ -110,7 +113,8 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
 | Web dashboard (server) | Python `http.server.ThreadingHTTPServer` | Serves the compiled dashboard and JSON API on `127.0.0.1:8470` |
 | Web dashboard (frontend) | React 19 + TypeScript + Tailwind CSS 4 + `lucide-react` (Vite) | Patch gaps, Findings, Integrations and Assistant views |
 | AI assistant | Google Gemini API (`gemini-3.5-flash-lite` default), optional OpenAI Chat Completions API | Tool-using analyst with an offline deterministic fallback |
-| Testing | `pytest` | 115 automated tests |
+| MCP server | Official MCP Python SDK (optional `mcp` extra) | Local stdio server for external AI assistants |
+| Testing | `pytest` | 136 automated tests |
 
 ---
 
@@ -273,6 +277,15 @@ npm install
 npm run build
 ```
 
+### Connect an AI assistant over MCP
+```bash
+pip install -e ".[mcp]"
+patchgap --home ~/.patchgap mcp              # or: python -m patchgap.mcp_server
+patchgap --home ~/.patchgap mcp --read-only  # query tools only
+```
+
+On Windows, `scripts\setup-windows.ps1` creates the environment and prints the client configuration. See [`docs/MCP.md`](docs/MCP.md) for Claude Desktop, Cursor and VS Code configs, the tool list and example prompts.
+
 ---
 
 ## Benchmarks & Audit Results
@@ -281,7 +294,7 @@ Full per-template results, live scanner output and the test list are in [`docs/R
 
 | Metric | Result |
 |--------|--------|
-| Automated test suite (`pytest`) | **115 / 115 passed** |
+| Automated test suite (`pytest`) | **136 / 136 passed** |
 | Detection templates validated | **50 / 50** |
 | Detection rate on synthetic attack-like events | **100.0%** (358 / 358) |
 | False positives on synthetic benign events | **0 / 27,006** |

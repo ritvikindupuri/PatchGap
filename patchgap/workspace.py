@@ -15,6 +15,7 @@ from .assets import Asset, load_assets, prioritize
 from .engine import CompiledRule
 from .findings import Finding, merge_findings
 from .intel import DATA, Intel
+from .platform_compat import read_text, safe_filename
 from .scanners import ScanResult, import_scan, scanner_status
 
 SAMPLE = DATA / "sample"
@@ -30,7 +31,7 @@ def iso(d: datetime) -> str:
 
 def load_events(path: str | Path) -> list[dict[str, Any]]:
     p = Path(path)
-    text = p.read_text(encoding="utf-8")
+    text = read_text(p)
     if text.lstrip().startswith("["):
         return json.loads(text)
     out = []
@@ -316,7 +317,7 @@ class Workspace:
         self.replay_summary = None
         self.dataset = "sample"
         self.set_assets(load_assets(SAMPLE / "assets.json"))
-        for entry in json.loads((SAMPLE / "manifest.json").read_text())["initial"]:
+        for entry in json.loads((SAMPLE / "manifest.json").read_text(encoding="utf-8"))["initial"]:
             self.ingest(import_scan(SAMPLE / entry["file"], entry["asset"], origin="sample"))
         self.open_gaps()
         if validate:
@@ -325,7 +326,7 @@ class Workspace:
             self.replay(load_events(SAMPLE / "logs" / "history.jsonl"), "sample history")
 
     def sample_rescan(self) -> dict[str, Any]:
-        entries = json.loads((SAMPLE / "manifest.json").read_text())["rescan"]
+        entries = json.loads((SAMPLE / "manifest.json").read_text(encoding="utf-8"))["rescan"]
         return self.rescan([import_scan(SAMPLE / e["file"], e["asset"], origin="sample") for e in entries])
 
     # ------------------------------------------------------------ views
@@ -407,9 +408,9 @@ class Workspace:
                     continue
                 for fmt, e in ext.items():
                     if r["formats"].get(fmt):
-                        w(f"rules/{fmt}/{g['cve']}_{g['asset']}_{r['id']}.{e}", r["formats"][fmt])
+                        w(f"rules/{fmt}/{safe_filename(g['cve'])}_{safe_filename(g['asset'])}_{r['id']}.{e}", r["formats"][fmt])
             for c in g["controls"]:
                 if c["status"] in ("proposed", "accepted"):
                     ce = {"waf": "conf", "network": "yaml", "admission": "yaml"}.get(c["kind"], "txt")
-                    w(f"controls/{g['cve']}_{g['asset']}_{c['kind']}_{c['id']}.{ce}", c["manifest"])
+                    w(f"controls/{safe_filename(g['cve'])}_{safe_filename(g['asset'])}_{c['kind']}_{c['id']}.{ce}", c["manifest"])
         return {"dir": str(d), "files": files}

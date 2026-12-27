@@ -31,6 +31,12 @@ def ws():
 
 
 def fake_bin(tmp_path, name, body):
+    if os.name == "nt":
+        script = tmp_path / f"{name}.py"
+        script.write_text(f"import sys, os, json, shutil\n{body}\n", encoding="utf-8")
+        p = tmp_path / f"{name}.cmd"
+        p.write_text(f'@"{sys.executable}" "{script}" %*\r\n@exit /b %ERRORLEVEL%\r\n', encoding="utf-8")
+        return str(p)
     p = tmp_path / name
     p.write_text(f"#!{sys.executable}\nimport sys, os, json, shutil\n{body}\n")
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
@@ -46,7 +52,7 @@ def test_snyk_cli_json():
 
 
 def test_snyk_all_projects_list():
-    d = json.loads((SC / "checkout-snyk.json").read_text())
+    d = json.loads((SC / "checkout-snyk.json").read_text(encoding="utf-8"))
     assert len(S.parse_snyk([d, d], "a")) == len(d["vulnerabilities"])
 
 
@@ -62,7 +68,7 @@ def test_snyk_code_sarif():
 
 
 def test_snyk_api_parse_skips_resolved():
-    d = json.loads((SC / "wiki-snyk-api.json").read_text())
+    d = json.loads((SC / "wiki-snyk-api.json").read_text(encoding="utf-8"))
     d["data"][1]["attributes"]["status"] = "resolved"
     fs = S.parse_snyk_api(d, "a")
     assert [f.cve for f in fs] == ["CVE-2023-22515"] and fs[0].package.endswith("confluence")
@@ -134,7 +140,7 @@ def serve(handler):
 
 
 def test_snyk_api_pagination(monkeypatch):
-    data = json.loads((SC / "wiki-snyk-api.json").read_text())["data"]
+    data = json.loads((SC / "wiki-snyk-api.json").read_text(encoding="utf-8"))["data"]
     seen = []
 
     class H(BaseHTTPRequestHandler):
@@ -438,8 +444,8 @@ def test_export_only_validated(ws, tmp_path):
 
 def test_tickets(ws, tmp_path, monkeypatch):
     p = export_tickets(ws.sorted_gaps(), "jira", tmp_path)
-    assert "CVE-2021-44228" in p.read_text()
-    assert len(json.loads(export_tickets(ws.sorted_gaps(), "github", tmp_path).read_text())) == 17
+    assert "CVE-2021-44228" in p.read_text(encoding="utf-8")
+    assert len(json.loads(export_tickets(ws.sorted_gaps(), "github", tmp_path).read_text(encoding="utf-8"))) == 17
     got = []
 
     class H(BaseHTTPRequestHandler):

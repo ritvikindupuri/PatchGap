@@ -18,6 +18,9 @@ from .tickets import export_tickets
 from .workspace import SAMPLE, Workspace, load_events
 
 STATIC = Path(__file__).resolve().parent / "ui_static"
+# Fixed types, because the Windows registry can map .js to text/plain.
+_MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+         ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".json": "application/json", ".ico": "image/x-icon"}
 
 
 class State:
@@ -79,7 +82,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8470, home: str | None = 
                     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
                         for f in sorted(Path(t).rglob("*")):
                             if f.is_file():
-                                z.write(f, f.relative_to(t))
+                                z.write(f, f.relative_to(t).as_posix())
                 return self._send(buf.getvalue(), "application/zip", extra={"Content-Disposition": 'attachment; filename="patchgap-export.zip"'})
             if path.startswith("/api/"):
                 return self._json({"error": "not found"}, 404)
@@ -88,7 +91,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8470, home: str | None = 
                 f = STATIC / "index.html"
             if not f.exists():
                 return self._json({"error": "dashboard bundle missing"}, 500)
-            self._send(f.read_bytes(), mimetypes.guess_type(f.name)[0] or "application/octet-stream")
+            self._send(f.read_bytes(), _MIME.get(f.suffix.lower()) or mimetypes.guess_type(f.name)[0] or "application/octet-stream")
 
         def do_POST(self) -> None:
             if not self._local() or not (self.headers.get("Content-Type") or "").startswith("application/json"):

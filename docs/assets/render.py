@@ -13,7 +13,8 @@ SUB = "#5F6B7A"
 LINE = "#545B64"
 BADGE = "#007CBD"
 
-W, H = 2580, 1300
+TOP = 270
+W, H = 2580, 1300 + TOP
 CW, CH = 290, 160
 ICON = 56
 
@@ -161,11 +162,12 @@ p = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/19
      f'<path d="M0 0L10 5L0 10z" fill="{LINE}"/></marker>'
      '<marker id="arrs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
      f'<path d="M10 0L0 5L10 10z" fill="{LINE}"/></marker></defs>',
-     f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>']
+     f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>', f'<g transform="translate(0 {TOP})">']
 
 TY, BY = 250, 680
 X0, X1, X2, X3, X4 = 50, 600, 1110, 1620, 2240
-GX, GY, GW, GH = 560, 90, 1410, 840
+GX, GY, GW, GH = 560, 90 - TOP, 1410, 840 + TOP
+MY = -120
 p.append(boundary(GX, GY, GW, GH, "#F7F8FA", "#232F3E"))
 with open(os.path.join(HERE, "logo.png"), "rb") as f:
     _mark = base64.b64encode(f.read()).decode()
@@ -181,8 +183,8 @@ p.append(text(LX + 16, LY + 50, "only passing rules leave", 14, False, "#157A2B"
 p.append(boundary(24, 172, CW + 52, 900 - 172, "#F5F5F5", "#666666", sw=1.6))
 p.append(text(40, 202, "External Sources", 16, True, "#444E5A"))
 
-p.append(boundary(X4 - 26, 172, CW + 52, 900 - 172, "#F5F5F5", "#666666", sw=1.6))
-p.append(text(X4 - 10, 202, "Security Team", 16, True, "#444E5A"))
+p.append(boundary(X4 - 26, MY - 60, CW + 52, 900 - (MY - 60), "#F5F5F5", "#666666", sw=1.6))
+p.append(text(X4 - 10, MY - 30, "Security Team", 16, True, "#444E5A"))
 
 UX, UY = X2 - 30, 1010
 p.append(boundary(UX, UY, CW + 60, 250, "#FDECEE", "#DD344C", dashed=True, opacity=0.55))
@@ -218,8 +220,12 @@ h(X3 + CW, X4, yb, "exported rule files", 7, 2092)
 v(c(X2), TY + CH, BY, "tracked gaps", None)
 h(X2, X1 + CW, yb, "flagged events")
 v(c(X1) + 70, TY + CH, BY, "ingest records", None, 600)
-p.append(arrow([(c(X2) + 80, TY), (c(X2) + 80, 50), (c(X4), 50), (c(X4), TY)], both=True))
-labels.append(label(1800, 50, "analyst questions + advice"))
+p.append(arrow([(c(X2) + 80, TY), (c(X2) + 80, 110), (c(X4), 110), (c(X4), TY)], both=True))
+labels.append(label(1800, 110, "analyst questions + advice"))
+p.append(arrow([(c(X2) - 60, TY), (c(X2) - 60, MY + CH / 2), (X3, MY + CH / 2)], both=True))
+labels.append(label(1405, MY + CH / 2, "workspace state"))
+p.append(arrow([(X3 + CW, MY + CH / 2), (X4, MY + CH / 2)], both=True))
+labels.append(label(2092, MY + CH / 2, "MCP tool calls"))
 
 p.append(logo_card(X0, TY - 20, 300, "#232F3E", "Security Scanners", "Vulnerability, secret and IaC scans", [
     (46, [("snyk", "Snyk"), ("trivy", "Trivy"), ("grype", "Grype")]),
@@ -240,12 +246,14 @@ p.append(logo_card(X4, BY - 110, 300, "#007CBD", "SIEM and Ticketing", "Detectio
     (146, [("jira", "Jira"), ("github", "GitHub")]),
 ]))
 p.append(card(X2, LOGY, "logs", "#687078", "Historical Logs", "Past web and host events"))
+p.append(logo_card(X3, MY, CH, "#232F3E", "MCP Server", "Exposes findings over local stdio", [(44, [("mcp", "")])]))
+p.append(card(X4, MY, "agent", "#E7157B", "MCP Client", "External AI assistant or editor"))
 
 p.extend(labels)
 p.extend(badges)
-p.append("</svg>")
+p.append("</g></svg>")
 svg = "".join(p)
-with open(os.path.join(HERE, "architecture.svg"), "w") as f:
+with open(os.path.join(HERE, "architecture.svg"), "w", encoding="utf-8") as f:
     f.write(svg)
 cairosvg.svg2png(bytestring=svg.encode(), write_to=os.path.join(HERE, "architecture.png"), output_width=W, output_height=H)
 print("wrote", W, H)

@@ -172,6 +172,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--offline", action="store_true")
     s.add_argument("--json", action="store_true")
 
+    s = sub.add_parser("mcp", help="Run the local MCP server over stdio")
+    s.add_argument("--read-only", action="store_true", help="Expose only read-only tools")
+    s.add_argument("--allow-root", action="append", default=[], help="Restrict imports and path scans to this folder")
+
     s = sub.add_parser("ui", help="Start the local dashboard")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8470)
@@ -180,6 +184,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
+    if a.cmd != "mcp":
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(errors="replace")
     try:
         return _main(a)
     except (ScannerError, KeyError, ValueError, RuntimeError, OSError) as e:
@@ -202,6 +210,13 @@ def _main(a: argparse.Namespace) -> int:
         print(f"  Full sample pipeline  {b['pipeline_ms']} ms")
         print(f"  Replay                {b['replay_events']} events in {b['replay_ms']} ms ({b['evaluations_per_sec']:,} rule evaluations/s)")
         print(f"  Audit chain           {'VERIFIED' if b['audit_ok'] else 'BROKEN'} ({b['audit_entries']} entries)")
+        return 0
+    if a.cmd == "mcp":
+        from .mcp_server import serve as serve_mcp
+        try:
+            serve_mcp(a.home, a.read_only, a.allow_root)
+        except KeyboardInterrupt:
+            pass
         return 0
     if a.cmd == "ui":
         from .ui import serve

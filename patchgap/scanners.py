@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
-import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -15,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .findings import Finding, find_cve, merge_findings, norm_severity
+from .platform_compat import find_binary, read_text, run_quiet, temp_dir
 
 
 class ScannerError(RuntimeError):
@@ -260,8 +259,8 @@ def parse_sarif(data: dict[str, Any], asset: str, scanner: str | None = None) ->
 def import_scan(path: str | Path, asset: str, fmt: str = "auto", origin: str = "import") -> ScanResult:
     p = Path(path)
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
+        data = json.loads(read_text(p))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ScannerError(f"Cannot read scan file {p}: {e}") from e
     from . import adapters
     if fmt == "auto":
@@ -295,11 +294,19 @@ def import_scan(path: str | Path, asset: str, fmt: str = "auto", origin: str = "
 # ---------------------------------------------------------------- live drivers
 
 def _binary(name: str) -> str:
-    override = os.environ.get(f"PATCHGAP_{name.upper()}_BIN")
-    path = override or shutil.which(name)
+    path = find_binary(name, f"PATCHGAP_{name.upper()}_BIN")
     if not path:
         raise ScannerError(f"{name} CLI not found on PATH (or set PATCHGAP_{name.upper()}_BIN)")
     return path
+
+
+def _run(cmd: list[str], timeout: float, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    try:
+        return run_quiet(cmd, timeout, env)
+    except subprocess.TimeoutExpired as e:
+        raise ScannerError(f"{Path(cmd[0]).name} timed out after {timeout} seconds") from e
+    except (OSError, ValueError) as e:
+        raise ScannerError(f"Could not run {Path(cmd[0]).name}: {e}") from e
 
 
 def snyk_command(mode: str, target: str, out_file: str, binary: str = "snyk",
@@ -329,7 +336,7 @@ _SNYK_LOGIN: dict[str, tuple[float, bool]] = {}
 
 def snyk_cli_logged_in(binary: str | None = None, ttl: float = 300) -> bool:
     """Ask the Snyk CLI whether it has its own `snyk auth` login. The identity it prints is discarded."""
-    binary = binary or os.environ.get("PATCHGAP_SNYK_BIN") or shutil.which("snyk")
+    binary = binary or find_binary("snyk", "PATCHGAP_SNYK_BIN")
     if not binary:
         return False
     hit = _SNYK_LOGIN.get(binary)
@@ -356,13 +363,13 @@ def run_snyk(mode: str, target: str, asset: str, severity: str = "", file: str =
     if not token and not snyk_cli_logged_in():
         raise ScannerError("Snyk is not authenticated; run 'snyk auth', set SNYK_TOKEN, or import a saved Snyk JSON report")
     binary = _binary("snyk")
-    with tempfile.TemporaryDirectory(prefix="patchgap-snyk-") as tmp:
+    with temp_dir("patchgap-snyk-") as tmp:
         out = os.path.join(tmp, "snyk.json")
         cmd = snyk_command(mode, target, out, binary, severity, file, all_projects)
         env = dict(os.environ, SNYK_TOKEN=token) if token else dict(os.environ)
         if not token:
             env.pop("SNYK_TOKEN", None)
-        proc = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout)
+        proc = _run(cmd, timeout, env)
         # 0 = clean, 1 = vulnerabilities found, 2 = failure, 3 = no supported projects
         if proc.returncode == 3:
             raise ScannerError(f"Snyk found no supported project at {target}")
@@ -376,7 +383,7 @@ def run_snyk(mode: str, target: str, asset: str, severity: str = "", file: str =
             raise ScannerError(f"Snyk exited with code {proc.returncode}: {detail}")
         if not os.path.exists(out):
             raise ScannerError("Snyk did not write its JSON output file")
-        data = json.loads(Path(out).read_text(encoding="utf-8"))
+        data = json.loads(read_text(out))
     shown = [c if not c.startswith("--json-file-output=") else "--json-file-output=<tmp>" for c in cmd]
     scope = {"code": "code", "container": "image"}.get(mode, "default")
     return ScanResult("snyk", asset, target, parse_snyk(data, asset), shown, "live", scope)
@@ -442,13 +449,13 @@ def trivy_command(mode: str, target: str, out_file: str, binary: str = "trivy",
 def run_trivy(mode: str, target: str, asset: str, scanners: str = "vuln,misconfig,secret",
               severity: str = "", timeout: int = 900) -> ScanResult:
     binary = _binary("trivy")
-    with tempfile.TemporaryDirectory(prefix="patchgap-trivy-") as tmp:
+    with temp_dir("patchgap-trivy-") as tmp:
         out = os.path.join(tmp, "trivy.json")
         cmd = trivy_command(mode, target, out, binary, scanners, severity)
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        proc = _run(cmd, timeout)
         if proc.returncode != 0 or not os.path.exists(out):
             raise ScannerError(f"Trivy exited with code {proc.returncode}: {(proc.stderr or '')[-400:]}")
-        data = json.loads(Path(out).read_text(encoding="utf-8"))
+        data = json.loads(read_text(out))
     shown = ["<tmp>" if c == out else c for c in cmd]
     scope = "image" if mode == "image" else "config" if mode == "config" else "default"
     return ScanResult("trivy", asset, target, parse_trivy(data, asset), shown, "live", scope)
@@ -456,7 +463,7 @@ def run_trivy(mode: str, target: str, asset: str, scanners: str = "vuln,misconfi
 
 def scanner_status() -> dict[str, Any]:
     def has(n: str) -> bool:
-        return bool(os.environ.get(f"PATCHGAP_{n.upper()}_BIN") or shutil.which(n))
+        return bool(find_binary(n, f"PATCHGAP_{n.upper()}_BIN"))
     return {
         "snyk": {"cli": has("snyk"), "token": bool(os.environ.get("SNYK_TOKEN", "").strip()), "auth": snyk_auth_mode()},
         "trivy": {"cli": has("trivy")},

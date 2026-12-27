@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install PatchGap with the MCP extra
+        run: python -m pip install ".[mcp,dev]"
+      - name: Run tests
+        run: python -m pytest -q
+      - name: MCP handshake and tool call
+        run: python scripts/mcp_smoke.py
+      - name: Windows setup script
+        if: runner.os == 'Windows' && matrix.python == '3.13'
+        shell: powershell
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP "mcp.json"
+          $ws = Join-Path $env:RUNNER_TEMP "workspace"
+          Set-Content -Path $cfg -Value '{"mcpServers":{"other":{"command":"x"}}}' -Encoding ASCII
+          ./scripts/setup-windows.ps1 -Client cursor -Workspace $ws -WriteConfig -ConfigPath $cfg
+          $data = Get-Content $cfg -Raw | ConvertFrom-Json
+          if (-not $data.mcpServers.other -or -not $data.mcpServers.patchgap) { throw "config merge failed" }
+          if (-not (Get-ChildItem "$cfg.*.bak")) { throw "backup missing" }

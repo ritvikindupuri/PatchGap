@@ -15,3 +15,4 @@ Official logos used in the architecture diagram. Trademarks belong to their owne
 | CISA | cisa.gov |
 | EPSS | first.org/epss/images/epss_logo.png (icon mark) |
 | Sigma | sigmahq.io |
+| Model Context Protocol | Simple Icons 16.41.0 |

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .findings import Finding
+from .platform_compat import read_text
 
 EXPOSURE = {"internet": 1.0, "partner": 0.7, "internal": 0.4, "isolated": 0.15}
 CRITICALITY = {"critical": 1.0, "high": 0.8, "medium": 0.55, "low": 0.3}
@@ -40,7 +41,7 @@ class Asset:
 
 
 def load_assets(path: str | Path) -> dict[str, Asset]:
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw = json.loads(read_text(path))
     items = raw.get("assets", raw) if isinstance(raw, dict) else raw
     return {a.id: a for a in map(Asset.from_dict, items)}
 

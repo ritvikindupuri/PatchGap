@@ -1,6 +1,6 @@
 # PatchGap Results Report
 
-This report documents how PatchGap was tested and what the results show. Scanner integration measurements were taken on December 27, 2026 on a Linux x86_64 machine with 8 vCPUs and Python 3.13.5. Detection coverage, the test suite and the benchmark were remesured the same day on a Linux x86_64 machine with 4 vCPUs and Python 3.12.3 after the coverage and Gemini-default changes. The screenshots are unedited captures of the PatchGap dashboard loaded with the workspaces behind these results.
+This report documents how PatchGap was tested and what the results show. Scanner integration measurements were taken on December 27, 2026 on a Linux x86_64 machine with 8 vCPUs and Python 3.13.5. Detection coverage, the test suite and the benchmark were remeasured the same day on a Linux x86_64 machine with 4 vCPUs and Python 3.12.3 after the coverage and Gemini-default changes. The screenshots are unedited captures of the PatchGap dashboard loaded with the workspaces behind these results.
 
 ## Executive summary
 
@@ -9,7 +9,7 @@ This report documents how PatchGap was tested and what the results show. Scanner
 - **Prioritization narrows the list sharply.** With the default internal-asset settings, only 1 patch gap was opened. Treating every target as internet-facing raised that to 40, of which 10 were covered.
 - **The built-in rules behave as designed on synthetic data.** All 50 detection templates passed the benchmark, catching 358 of 358 synthetic attack-like events with 0 false positives across 27,006 benign checks. This is a correctness check, not a measure of real-world accuracy.
 - **The main integrations were exercised live.** Trivy, Grype, OSV-Scanner, Gitleaks, Checkov and Snyk (dependency and container scans) all ran against real inputs.
-- **The automated test suite passes.** 115 of 115 tests passed.
+- **The automated test suite passes.** 136 of 136 tests passed.
 
 ## Contents
 
@@ -350,6 +350,7 @@ This section records which integrations were run against the real tool or servic
 | Gemini assistant (`gemini-3.5-flash-lite`, default) | Verified live | Full tool-calling answers in the CLI and dashboard. The demo video uses this model |
 | Gemini Helium (`gemini-helium`) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
 | OpenAI assistant (optional) | Mocked | Covered by a mocked tool-loop test |
+| MCP server | Verified with the MCP SDK client | Stdio handshake and tool calls on Windows and Linux in CI, plus a live Trivy scan through MCP |
 
 The core scanners, threat intelligence feeds and rule conversion were verified live. Snyk Code, the Snyk REST API, GitHub issue pushing and the OpenAI assistant were not run against their live services, and the generated Splunk and Sentinel queries were not executed inside those platforms.
 
@@ -402,6 +403,21 @@ The built-in assistant was tested with Gemini. `gemini-3.5-flash-lite` is the de
 
 In the CLI, the assistant looked up CVE-2021-44228 and reported that it was covered with 2 rules and 3 hits. In the dashboard, asked "Which patch gap should we handle first, and why?", it named G-75BF25 (CVE-2021-44228, P1) after calling `list_gaps` and `get_gap`. This shows the assistant answering from workspace data through its tools.
 
+### MCP server
+
+The MCP server was tested to confirm that an external client can start it, discover its tools and get correct answers over stdio. This matters because an assistant is only as reliable as the data the server returns.
+
+| Check | Result |
+|---|---|
+| Tools exposed | 16 (11 read-only, 5 state-changing) |
+| Tools in read-only mode | 11 |
+| Stdio handshake and tool call | Passed for both `patchgap mcp` and `python -m patchgap.mcp_server` |
+| Platforms | GitHub Actions on Windows and Ubuntu with Python 3.10 and 3.13 |
+| Live scan through MCP | `run_scan` with Trivy on GoVWA returned 12 findings, matching the CLI scan |
+| Windows setup script | Created a virtual environment, installed the MCP extra and merged a client config with a backup |
+
+These checks show that the server speaks the protocol correctly on Windows and Linux and that its safety checks, such as read-only mode, path restrictions and credential redaction, behave as intended. The protocol checks used the official MCP SDK client rather than the Claude Desktop, Cursor or VS Code applications themselves.
+
 ## Sample workspace
 
 The bundled sample workspace is a fictional environment used for the demo. It shows the full workflow from import through validation and log replay.
@@ -447,13 +463,34 @@ PatchGap reliably ingests and merges output from six scanners on real projects, 
 
 ## Appendix A: Automated test suite
 
-The automated tests check PatchGap's behavior across its components. `PATCHGAP_LIVE_TRIVY=1 pytest -v` passed **115 / 115** tests in 20.17 s.
+The automated tests check PatchGap's behavior across its components. `PATCHGAP_LIVE_TRIVY=1 pytest -v` passed **136 / 136** tests in 12.20 s on the 8 vCPU machine with Python 3.13.5.
 
-The suite covers scanner parsing and format detection, Snyk command construction and exit-code handling, Snyk REST pagination against a local stub server, secret redaction, custom adapters, deduplication, KEV/EPSS enrichment, prioritization, the rule engine, every detection template, gap lifecycle and rescan, audit tamper detection, persistence, export, ticketing, the agent tool loop, the CLI, the dashboard API and a live Trivy scan.
+The suite covers scanner parsing and format detection, Snyk command construction and exit-code handling, Snyk REST pagination against a local stub server, secret redaction, custom adapters, deduplication, KEV/EPSS enrichment, prioritization, the rule engine, every detection template, gap lifecycle and rescan, audit tamper detection, persistence, export, ticketing, the agent tool loop, the CLI, the dashboard API, the MCP server, Windows compatibility handling and a live Trivy scan.
 
 <details>
-<summary>All 115 test cases</summary>
+<summary>All 136 test cases</summary>
 
+- `test_summary`
+- `test_list_findings_filters_and_pages`
+- `test_get_finding_sources`
+- `test_gaps_rules_controls`
+- `test_coverage_and_intel`
+- `test_integrations_hide_secrets`
+- `test_read_only_blocks_writes`
+- `test_import_and_open`
+- `test_allow_root`
+- `test_run_scan_validates_targets`
+- `test_refresh_intel`
+- `test_redaction`
+- `test_picks_up_external_changes`
+- `test_windows_encodings`
+- `test_platform_helpers`
+- `test_export_windows_safe_names`
+- `test_missing_sdk_message`
+- `test_mcp_protocol_in_process`
+- `test_mcp_stdio[args0]`
+- `test_mcp_stdio[args1]`
+- `test_config_merge`
 - `test_snyk_cli_json`
 - `test_snyk_all_projects_list`
 - `test_snyk_container_applications`

@@ -8,15 +8,12 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import subprocess
-import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Callable
 
 from . import scanners as S
 from .findings import Finding, find_cve, merge_findings, norm_severity
+from .platform_compat import find_binary, read_text, temp_dir
 from .scanners import ScannerError, ScanResult, _cwes, _f, _src
 
 
@@ -33,7 +30,7 @@ class Adapter:
     needs_token: str = ""
 
     def status(self) -> dict[str, Any]:
-        cli = bool(self.binary and (os.environ.get(_env(self.binary)) or shutil.which(self.binary)))
+        cli = bool(self.binary and find_binary(self.binary, _env(self.binary)))
         token = bool(os.environ.get(self.needs_token, "").strip()) if self.needs_token else True
         auth = ""
         if self.name == "snyk" and cli:
@@ -72,16 +69,16 @@ def detect(data: Any) -> Adapter:
 def _cli(name: str, binary: str, mode: str, target: str, asset: str, build: Callable[[str, str], list[str]],
          ok: tuple[int, ...], parse: Callable[[Any, str], list[Finding]], scope: str = "default",
          timeout: int = 900, env: dict[str, str] | None = None, stdout: bool = False) -> ScanResult:
-    path = os.environ.get(_env(binary)) or shutil.which(binary)
+    path = find_binary(binary, _env(binary))
     if not path:
         raise ScannerError(f"{binary} CLI not found on PATH (or set {_env(binary)})")
-    with tempfile.TemporaryDirectory(prefix=f"patchgap-{name}-") as tmp:
+    with temp_dir(f"patchgap-{name}-") as tmp:
         out = os.path.join(tmp, "out.json")
         cmd = build(path, out)
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, **(env or {})))
+        proc = S._run(cmd, timeout, dict(os.environ, **(env or {})))
         if proc.returncode not in ok:
             raise ScannerError(f"{binary} exited with code {proc.returncode}: {(proc.stderr or proc.stdout)[-400:]}")
-        raw = proc.stdout if stdout else (Path(out).read_text(encoding="utf-8") if os.path.exists(out) else "")
+        raw = proc.stdout if stdout else (read_text(out) if os.path.exists(out) else "")
         if not raw.strip():
             raise ScannerError(f"{binary} produced no output")
         try:
@@ -124,10 +121,10 @@ def parse_grype(data: Any, asset: str) -> list[Finding]:
     return merge_findings(out)
 
 
-def run_grype(mode: str, target: str, asset: str, **_: Any) -> ScanResult:
+def run_grype(mode: str, target: str, asset: str, timeout: int = 900, **_: Any) -> ScanResult:
     src = {"dir": f"dir:{target}", "image": target, "sbom": f"sbom:{target}"}[mode]
     return _cli("grype", "grype", mode, target, asset, lambda b, o: [b, src, "-o", "json", "--file", o, "-q"],
-                (0,), parse_grype, "image" if mode == "image" else "default", env={"GRYPE_CHECK_FOR_APP_UPDATE": "false"})
+                (0,), parse_grype, "image" if mode == "image" else "default", timeout=timeout, env={"GRYPE_CHECK_FOR_APP_UPDATE": "false"})
 
 
 # ---------------------------------------------------------------- OSV-Scanner
@@ -170,14 +167,14 @@ def parse_osv(data: Any, asset: str) -> list[Finding]:
     return merge_findings(out)
 
 
-def run_osv(mode: str, target: str, asset: str, **_: Any) -> ScanResult:
+def run_osv(mode: str, target: str, asset: str, timeout: int = 900, **_: Any) -> ScanResult:
     def build(b: str, o: str) -> list[str]:
         cmd = "image" if mode == "archive" else mode
         base = [b, "scan", cmd, "--format", "json", "--output-file", o, "--verbosity", "error"]
         extra = ["--recursive"] if mode == "source" else ["--archive"] if mode == "archive" else []
         return base + extra + [target]
     return _cli("osv-scanner", "osv-scanner", mode, target, asset, build, (0, 1), parse_osv,
-                "default" if mode == "source" else "image")
+                "default" if mode == "source" else "image", timeout=timeout)
 
 
 # ---------------------------------------------------------------- Gitleaks
@@ -194,10 +191,10 @@ def parse_gitleaks(data: Any, asset: str) -> list[Finding]:
     return merge_findings(out)
 
 
-def run_gitleaks(mode: str, target: str, asset: str, **_: Any) -> ScanResult:
+def run_gitleaks(mode: str, target: str, asset: str, timeout: int = 900, **_: Any) -> ScanResult:
     return _cli("gitleaks", "gitleaks", mode, target, asset,
                 lambda b, o: [b, mode, target, "--no-banner", "--redact", "--exit-code", "0",
-                              "--report-format", "json", "--report-path", o], (0,), parse_gitleaks)
+                              "--report-format", "json", "--report-path", o], (0,), parse_gitleaks, timeout=timeout)
 
 
 # ---------------------------------------------------------------- Checkov
@@ -215,11 +212,11 @@ def parse_checkov(data: Any, asset: str) -> list[Finding]:
     return merge_findings(out)
 
 
-def run_checkov(mode: str, target: str, asset: str, **_: Any) -> ScanResult:
+def run_checkov(mode: str, target: str, asset: str, timeout: int = 900, **_: Any) -> ScanResult:
     flag = "-d" if mode == "dir" else "-f"
     return _cli("checkov", "checkov", mode, target, asset,
                 lambda b, o: [b, flag, target, "-o", "json", "--quiet", "--compact", "--skip-download"],
-                (0, 1), parse_checkov, stdout=True)
+                (0, 1), parse_checkov, timeout=timeout, stdout=True)
 
 
 def _is(d: Any, *keys: str) -> bool:
