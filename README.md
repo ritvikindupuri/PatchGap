@@ -191,7 +191,6 @@ $env:GEMINI_API_KEY = "your-gemini-key"
 
 ## Usage Guide
 
-**Demo Video:** [Watch the 125-second CLI + dashboard demo (docs/demo.mp4)](docs/demo.mp4)
 
 ### Try the sample workspace
 ```bash
