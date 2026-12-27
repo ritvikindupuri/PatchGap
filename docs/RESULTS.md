@@ -1,16 +1,419 @@
-# PatchGap Results
+# PatchGap Results Report
 
-Measured on December 27, 2026 on a Linux x86_64 machine (8 vCPUs) with Python 3.13.5.
+This report documents how PatchGap was tested and what the results show. All measurements were taken on December 27, 2026 on a Linux x86_64 machine with 8 vCPUs and Python 3.13.5. The screenshots are unedited captures of the PatchGap dashboard loaded with the workspaces behind these results.
 
-The figures below are unedited screenshots of the PatchGap dashboard loaded with the workspaces behind these results.
+## Executive summary
 
-## Test suite
+- **Scanner merging works on real software.** Eight real targets produced 6,552 scanner findings, which PatchGap merged into 4,061 unique findings. 1,120 of those were confirmed by more than one scanner.
+- **Detection coverage on real software is low.** None of the 3,571 CVEs found had a CVE-specific detection template. 98 (2.7%) received a generic class-based rule, and the remaining 97.3% had no detection coverage.
+- **Prioritization narrows the list sharply.** With the default internal-asset settings, only 1 patch gap was opened. Treating every target as internet-facing raised that to 40, of which 5 were covered.
+- **The built-in rules behave as designed on synthetic data.** All 24 detection templates passed the benchmark, catching 166 of 166 synthetic attack-like events with 0 false positives across 12,964 benign checks. This is a correctness check, not a measure of real-world accuracy.
+- **The main integrations were exercised live.** Trivy, Grype, OSV-Scanner, Gitleaks, Checkov and Snyk (dependency and container scans) all ran against real inputs.
+- **The automated test suite passes.** 89 of 89 tests passed.
 
-`PATCHGAP_LIVE_TRIVY=1 pytest -v`: **89 / 89 passed** in 9.50 s.
+## Contents
+
+1. [Key terms](#key-terms)
+2. [Real-world scan validation](#real-world-scan-validation)
+3. [Detection benchmark](#detection-benchmark)
+4. [Integration verification](#integration-verification)
+5. [Sample workspace](#sample-workspace)
+6. [Conclusions and limitations](#conclusions-and-limitations)
+7. [Appendix A: Automated test suite](#appendix-a-automated-test-suite)
+8. [Appendix B: CLI output](#appendix-b-cli-output)
+
+## Key terms
+
+| Term | Meaning |
+|---|---|
+| CVE | A public identifier for a known vulnerability, such as CVE-2021-44228. |
+| CWE | A category describing the type of weakness behind a vulnerability, such as CWE-78 for OS command injection. |
+| CISA KEV | The U.S. Cybersecurity and Infrastructure Security Agency's Known Exploited Vulnerabilities catalog. Entries have evidence of exploitation in the wild. |
+| EPSS | The Exploit Prediction Scoring System, which estimates the probability (0 to 1) that a CVE will be exploited in the next 30 days. |
+| Merged finding | One issue on one asset after duplicate reports from different scanners have been combined. Each scanner that reported it is kept as a source. |
+| Patch gap | A serious vulnerability that cannot be patched right away, tracked with an owner, a deadline and temporary protection. |
+| CVE-specific coverage | A detection rule written for that particular CVE. This is the highest-confidence option. |
+| Class-based coverage | A generic detection rule for the vulnerability's weakness type. It is lower confidence and may not fit the specific CVE. |
+| No coverage | PatchGap has no suitable rule and deliberately does not invent one. |
+| Compensating control | A proposed temporary safeguard, such as a web application firewall rule, used while a patch is pending. |
+
+## Real-world scan validation
+
+Small test fixtures show that parsers work, but not how the tool handles the volume and disagreement of real scanner output. This section runs PatchGap against eight real targets: well-known vulnerable applications, two current mainstream container images and one of the author's own repositories.
+
+Only source checkouts and image contents were inspected. None of the applications were built, started or exposed. Each scan ran through `patchgap scan`, and the raw scanner output was then imported into one workspace with `patchgap import`, so the counts reflect the fixes made during this run. Raw reports and the scanned targets are not stored in this repository.
+
+### Targets
+
+The mix covers npm, PHP and Go source code, Linux container images and ordinary production base images. Each target is pinned to a commit or image digest so the inputs can be identified later.
+
+| Target | Type | Version | Pinned identifier |
+|---|---|---|---|
+| OWASP Juice Shop | npm source | 20.5.0 (2026-12-19) | `juice-shop/juice-shop@2ce4a9b` |
+| OWASP Juice Shop | Container image | `bkimminich/juice-shop:v20.5.0` | `sha256:c9fee339f833…` |
+| DVWA | PHP source | v1.10 development (2026-12-11) | `digininja/DVWA@5c41a21` |
+| DVWA | Container image | `ghcr.io/digininja/dvwa:latest` | `sha256:563ed76f172b…` |
+| GoVWA | Go source | 2025-02-20 | `0c34/govwa@4058f79` |
+| nginx | Container image | `nginx:1.30.9` | `sha256:3365b0811db5…` |
+| Python | Container image | `python:3.14.11-slim` | `sha256:6d1ef73b35eb…` |
+| FathomK8 | npm source with Dockerfile | 2026-11-20 | `ritvikindupuri/FathomK8@7bfbd5f` |
+
+<details>
+<summary>Full image digests</summary>
+
+| Image | Digest |
+|---|---|
+| `bkimminich/juice-shop:v20.5.0` | `sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09` |
+| `ghcr.io/digininja/dvwa:latest` | `sha256:563ed76f172b2199824bf02a091c22187f9b3771ad022a887979e0bf34ed9d1d` |
+| `nginx:1.30.9` | `sha256:3365b0811db5367912f2591c660ec6b4ec3795f3a9e02f675104d1bd25bbb652` |
+| `python:3.14.11-slim` | `sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0` |
+
+</details>
+
+Trivy and Grype pulled the images from their registries by digest. OSV-Scanner and Snyk read `linux/amd64` tarballs of those same digests. Source targets were shallow clones, except FathomK8, which was exported from a local checkout of that commit. Only aggregate counts are published for FathomK8.
+
+### Findings per scanner
+
+Each target was scanned with every applicable scanner. Gitleaks and Checkov were used on source code only, and Snyk was limited to one image to keep usage on a free account modest. Counts are the findings PatchGap kept from each scanner. Trivy's counts include misconfiguration and secret findings.
+
+| Target | Trivy | Grype | OSV-Scanner | Snyk | Gitleaks | Checkov |
+|---|---:|---:|---:|---:|---:|---:|
+| Juice Shop source | 228 | 133 | 160 | 157 | 74 | 145 |
+| Juice Shop image | 226 | 169 | 154 | 215 | n/a | n/a |
+| DVWA source | 4 | 0 | 0 | 0 | 1 | 10 |
+| DVWA image | 2,769 | 454 | 427 | not run | n/a | n/a |
+| GoVWA source | 12 | 3 | 5 | 0 | 0 | 3 |
+| nginx image | 275 | 268 | 271 | not run | n/a | n/a |
+| Python image | 135 | 127 | 119 | not run | n/a | n/a |
+| FathomK8 source | 2 | 0 | 4 | 0 | 0 | 2 |
+| **Total** | **3,651** | **1,154** | **1,140** | **372** | **75** | **160** |
+
+Scanners looking at the same target often report noticeably different totals. On the nginx image the three scanners land within a few findings of each other, while on the DVWA image Trivy reports about six times as many as Grype. Even the current nginx and Python images carry hundreds of reported vulnerabilities. For a security team, raw counts from a single scanner are a poor measure of risk on their own, and combining scanners without deduplication would inflate them further.
+
+### Scan time
+
+Wall-clock time was recorded for each scan to check that PatchGap is practical to run on full-sized projects.
+
+| Target | Trivy | Grype | OSV-Scanner | Snyk | Gitleaks | Checkov |
+|---|---:|---:|---:|---:|---:|---:|
+| Juice Shop source | 3.8 s | 15.5 s | 2.4 s | 17.7 s | 1.9 s | 70.2 s |
+| Juice Shop image | 6.8 s | 12.0 s | 9.3 s | 12.9 s | n/a | n/a |
+| DVWA source | 1.3 s | 3.3 s | 0.5 s | 12.9 s | 0.8 s | 5.6 s |
+| DVWA image | 8.7 s | 32.1 s | 19.7 s | not run | n/a | n/a |
+| GoVWA source | 1.2 s | 3.1 s | 2.4 s | 12.2 s | 0.7 s | 3.4 s |
+| nginx image | 19.6 s | 10.5 s | 6.3 s | not run | n/a | n/a |
+| Python image | 2.0 s | 6.5 s | 7.2 s | not run | n/a | n/a |
+| FathomK8 source | 1.2 s | 3.2 s | 1.0 s | 9.3 s | 0.7 s | 3.1 s |
+
+The 37 scans took 331 s in total, and the slowest single scan was Checkov on Juice Shop at 70.2 s. These times include PatchGap startup and vary with network speed and whether scanner databases are already cached, so they are indicative rather than a benchmark of the scanners themselves.
+
+### Snyk results
+
+Snyk was run through the Snyk CLI's `snyk auth` login to confirm it works on real projects beyond the earlier small sample. Nothing was monitored or imported into Snyk.
+
+| Target | Command | Findings | Notes |
+|---|---|---:|---|
+| Juice Shop source | `snyk test --all-projects` | 157 | Root and frontend npm projects |
+| Juice Shop image | `snyk container test docker-archive:…` | 215 | OS layer and two npm applications |
+| DVWA source | `snyk test --all-projects` | 0 | Only manifest was a Composer lockfile with 12 dependencies |
+| GoVWA source | `snyk test` | 0 | 53 Go modules inspected |
+| FathomK8 source | `snyk test` | 0 | 106 npm dependencies inspected |
+
+All five Snyk runs completed and were parsed. On GoVWA, the other scanners flagged gin and `golang.org/x/*` modules that the project lists but does not import directly, which is the likely reason Snyk reported nothing. A zero from one scanner therefore does not guarantee that every other scanner agrees.
+
+### Merged findings
+
+PatchGap combines reports of the same issue on the same asset into one merged finding. This table shows how much that reduced the volume and what kinds of issues remained.
+
+| Target | Scanner findings | Merged | Vulnerabilities | Misconfigurations | Secrets | CVEs |
+|---|---:|---:|---:|---:|---:|---:|
+| Juice Shop source | 897 | 499 | 188 | 232 | 79 | 176 |
+| Juice Shop image | 764 | 291 | 221 | 65 | 5 | 209 |
+| DVWA source | 15 | 15 | 0 | 14 | 1 | 0 |
+| DVWA image | 3,650 | 2,802 | 2,802 | 0 | 0 | 2,771 |
+| GoVWA source | 23 | 15 | 10 | 5 | 0 | 10 |
+| nginx image | 814 | 286 | 286 | 0 | 0 | 271 |
+| Python image | 381 | 145 | 145 | 0 | 0 | 130 |
+| FathomK8 source | 8 | 8 | 4 | 4 | 0 | 4 |
+| **Total** | **6,552** | **4,061** | **3,656** | **320** | **85** | **3,571** |
+
+Merging removed 2,491 duplicate entries, about 38% of the input. The CVE column counts each target and CVE pair, so a CVE present on two targets is counted twice; there were 3,014 distinct CVEs. Vulnerability counts are slightly higher than CVE counts because some advisories have no CVE ID and a few CVEs affect more than one package on the same target.
+
+<p align="center"><img src="assets/results/realworld-findings.png" alt="Real-world findings overview" width="90%"></p>
+<p align="center"><b>Figure 1: Real-world findings overview</b></p>
+
+The Findings view shows the combined real-world workspace. The severity chart breaks the 4,061 merged findings into 113 critical, 887 high, 2,420 medium, 608 low and 33 unknown (labeled Other), and includes misconfigurations and secrets. The scanner chart matches the totals in the per-scanner table. The list is ordered by risk, so the three KEV-listed findings appear first, each with the scanners that reported it.
+
+The header says these findings were merged from 6,641 scanner reports, 89 more than the 6,552 in the table. The dashboard counts every source entry, and a single scanner sometimes lists the same issue twice, for example in two package locations or under two advisory IDs. The table counts each scanner once per finding. Both views end at the same 4,061 merged findings.
+
+### Scanner overlap
+
+This comparison shows how often the vulnerability scanners (Trivy, Grype, OSV-Scanner and, where used, Snyk) agreed on the same merged vulnerability.
+
+| Target | Vulnerabilities | All scanners | Two or more | Only one |
+|---|---:|---:|---:|---:|
+| Juice Shop source | 188 | 130 | 135 | 53 |
+| Juice Shop image | 221 | 150 | 170 | 51 |
+| DVWA source | 0 | n/a | n/a | n/a |
+| DVWA image | 2,802 | 424 | 424 | 2,378 |
+| GoVWA source | 10 | 0 | 5 | 5 |
+| nginx image | 286 | 260 | 268 | 18 |
+| Python image | 145 | 118 | 118 | 27 |
+| FathomK8 source | 4 | 0 | 0 | 4 |
+| **Total** | **3,656** | **1,082** | **1,120** | **2,536** |
+
+Most of the single-scanner findings come from one cause on the DVWA image. The main differences were:
+
+- **DVWA image:** 2,329 of the Trivy-only CVEs come from the `linux-libc-dev` kernel headers package, which Grype and OSV-Scanner do not report. Grype alone reported 15 CVEs in the PHP binaries.
+- **Juice Shop source:** OSV-Scanner alone reported 25 findings, 14 of them in dev-only dependencies. Snyk alone reported 25.
+- **Juice Shop image:** Snyk alone reported 48 findings, mostly from the frontend `package.json`, including the KEV-listed Vite CVE described below.
+- **nginx and Python images:** Most Trivy-only entries are Debian `TEMP-` placeholder advisories. On Python, Grype alone reported 9 CVEs in the Python interpreter binary.
+- **GoVWA source:** Trivy alone reported 5 `golang.org/x/text` CVEs.
+- **DVWA source:** No dependency CVEs were found. DVWA's intentional weaknesses are in its own code, which dependency scanners do not assess.
+- **FathomK8 source:** The 4 CVEs were reported only by OSV-Scanner and sit in dev dependencies. No secrets were found.
+
+For a security team, agreement between scanners is a useful confidence signal, and a finding from only one scanner is worth a closer look. It may be a genuine blind spot in the others, or a difference in what each scanner considers in scope.
+
+<p align="center"><img src="assets/results/realworld-overlap.png" alt="Scanner overlap on Juice Shop source" width="90%"></p>
+<p align="center"><b>Figure 2: Scanner overlap on Juice Shop source</b></p>
+
+The findings list is filtered to Snyk and the Juice Shop source target. The expanded row for CVE-2026-140097 shows that Grype, OSV-Scanner, Snyk and Trivy each reported it under their own advisory ID, and PatchGap kept all four IDs on one finding. The charts at the top continue to show the whole workspace while the filter applies only to the list.
+
+### Threat intelligence and detection coverage
+
+Every CVE was checked against CISA KEV and EPSS, and then against PatchGap's detection templates. This measures how much of a real vulnerability backlog PatchGap can offer detection for. The workspace used a refreshed feed: CISA KEV 2026.12.23 and the full EPSS feed from 2026-12-27. EPSS scores were available for 3,563 of the 3,571 target and CVE pairs.
+
+| Target | CVEs | CISA KEV | CVE-specific | Class-based | No coverage |
+|---|---:|---:|---:|---:|---:|
+| Juice Shop source | 176 | 1 | 0 | 32 | 144 |
+| Juice Shop image | 209 | 1 | 0 | 25 | 184 |
+| DVWA source | 0 | 0 | 0 | 0 | 0 |
+| DVWA image | 2,771 | 1 | 0 | 19 | 2,752 |
+| GoVWA source | 10 | 0 | 0 | 1 | 9 |
+| nginx image | 271 | 0 | 0 | 8 | 263 |
+| Python image | 130 | 0 | 0 | 11 | 119 |
+| FathomK8 source | 4 | 0 | 0 | 2 | 2 |
+| **Total** | **3,571** | **3** | **0** | **98 (2.7%)** | **3,473 (97.3%)** |
+
+Coverage is low. None of the 21 CVEs with curated templates appeared in these targets. Excluding the DVWA image's kernel header CVEs raises class-based coverage to 98 of 1,242 (7.9%), which is still a small share. Most uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE recorded at all (2,228 on the DVWA image).
+
+Two distinct KEV entries were found, and neither has detection coverage:
+
+- **CVE-2026-140097** in Vite 8.3.0 (EPSS 0.59, CWE-116) on both Juice Shop targets.
+- **CVE-2026-123158** in OpenSSH (EPSS 0.92, CWE-394) on the DVWA image, with no fixed version reported.
+
+The practical takeaway is that PatchGap's current detection library covers only a narrow set of well-known vulnerabilities and weakness types. A team should treat its detection output as a supplement for those cases, and rely on patching or other controls for the rest.
+
+### Patch gaps
+
+PatchGap opens a patch gap only for vulnerabilities it rates as serious. By default that means a KEV entry, or a high-risk combination of severity, EPSS and asset exposure, where no fix is available or a blocker is recorded. The `--include-patchable` option also opens gaps for serious vulnerabilities that already have a fix. Four scenarios were run, all with the default medium asset criticality.
+
+| Scenario | Gaps opened | CVE-specific | Class-based | No coverage | Rules validated |
+|---|---:|---:|---:|---:|---:|
+| Internal, default | 1 | 0 | 0 | 1 | 0 / 0 |
+| Internal, `--include-patchable` | 3 | 0 | 0 | 3 | 0 / 0 |
+| Internet-facing, default | 40 | 0 | 5 (12.5%) | 35 | 5 / 5 |
+| Internet-facing, `--include-patchable` | 74 | 0 | 13 (17.6%) | 61 | 13 / 13 |
+
+Prioritization reduced thousands of findings to between 1 and 74 gaps, depending on how exposed the assets are assumed to be. That makes accurate asset inventory important, because marking an asset as internet-facing changes what gets tracked. Coverage among the gaps remains low, and every covered gap relies on a generic class-based rule.
+
+Opening the 74 gaps took 0.2 s. Exporting that workspace succeeded and its audit chain verified.
+
+<p align="center"><img src="assets/results/realworld-gaps.png" alt="Patch gaps in the internet-facing scenario" width="90%"></p>
+<p align="center"><b>Figure 3: Patch gaps in the internet-facing scenario</b></p>
+
+The Patch gaps view shows the internet-facing default scenario: 40 open gaps, 5 covered and 35 with no detection, with 5 of 5 rules validated. The coverage chart rounds 12.5% up to 13%. The only P1 gap is the KEV-listed OpenSSH vulnerability on the DVWA image, which has no detection. The "Across 8 assets" label counts every asset in the workspace, including those with no gaps.
+
+<p align="center"><img src="assets/results/realworld-covered-gap.png" alt="A gap with class-based coverage" width="90%"></p>
+<p align="center"><b>Figure 4: A gap with class-based coverage</b></p>
+
+CVE-2020-15778 in OpenSSH on the DVWA image is one of the five covered gaps. The details panel lists its coverage as "Generic class", and the note under the rule explains that a generic command injection pattern was used for CWE-78. The rule caught 3 of 3 attack-like events with 0 false positives in 40 benign events. These counts are smaller than in the benchmark because validating a single rule uses only that template's own test events. Passing this check does not show that the generic web-request pattern would catch exploitation of this particular OpenSSH flaw.
+
+### Fixes made during this run
+
+Real scanner output exposed several issues that the small fixtures had not. Each was fixed and covered by a new test:
+
+- OS package findings are now keyed by source package, so Trivy's and Grype's binary packages (such as `libc6`) merge with OSV-Scanner's and Snyk's source packages (such as `glibc`).
+- OSV-Scanner fixed versions are taken only from the matching ecosystem and distribution release.
+- Advisories without a CVE merge on a shared GHSA alias.
+- OSV-Scanner gained an `archive` mode for scanning a saved image tarball without a Docker daemon.
+
+## Detection benchmark
+
+The benchmark checks that every built-in detection template can be built, converted to its output formats and matched correctly against test events. It also measures how fast the pipeline runs. It was run with `patchgap bench --runs 5`.
+
+| Metric | Result |
+|---|---|
+| Templates validated | 24 / 24 |
+| Detection rate | 100.0% (166 / 166) |
+| False positives | 0 / 12,964 |
+| Rule build, conversion and validation | p50 5.37 ms, p95 8.28 ms |
+| Full sample pipeline (import, merge, open gaps, validate) | 105.6 ms median |
+| Replay | 1,807 events in 8 ms median (499,240 rule evaluations/s) |
+| Audit chain | Verified, 69 entries |
+
+These results show that the templates and the rule engine work as intended and that the pipeline is fast on the sample data. They do not show how accurate the rules would be in production. The attack-like events are synthetic examples written for each template, plus case and context variations. The benign events are each template's look-alikes, a shared corpus of ordinary traffic and 500 generated events. Because these events were authored alongside the templates, rules should be tuned against real traffic before deployment.
+
+### Per-template results
+
+The 24 templates consist of 19 CVE-specific templates covering 21 CVEs and 5 class-based templates. The table lists each template's log source, results and output formats.
+
+| Template | CVEs | Log source | Detected | False positives | Formats |
+|---|---|---|---|---|---|
+| log4shell | CVE-2021-44228, CVE-2021-45046 | webserver | 15/15 | 0/541 | sigma, kql, spl |
+| log4shell-egress | CVE-2021-44228, CVE-2021-45046 | network_connection | 6/6 | 0/541 | sigma, kql, spl, falco |
+| spring4shell | CVE-2022-22965 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| text4shell | CVE-2022-42889 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| struts-ognl | CVE-2017-5638 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| apache-traversal | CVE-2021-41773, CVE-2021-42013 | webserver | 9/9 | 0/541 | sigma, kql, spl |
+| shellshock | CVE-2014-6271, CVE-2014-7169 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| confluence-setup | CVE-2023-22515 | webserver | 6/6 | 0/541 | sigma, kql, spl |
+| confluence-ognl | CVE-2022-26134 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| php-cgi | CVE-2024-4577 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| proxylogon | CVE-2021-26855 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| moveit | CVE-2023-34362 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| nextjs-middleware | CVE-2025-29927 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| spring-cloud-function | CVE-2022-22963 | webserver | 3/3 | 0/539 | sigma, kql, spl |
+| jenkins-cli | CVE-2024-23897 | webserver | 6/6 | 0/541 | sigma, kql, spl |
+| tomcat-put | CVE-2025-24813 | webserver | 3/3 | 0/540 | sigma, kql, spl |
+| activemq-shell | CVE-2023-46604 | process_creation | 4/4 | 0/540 | sigma, kql, spl, falco |
+| pwnkit | CVE-2021-4034 | process_creation | 4/4 | 0/539 | sigma, kql, spl, falco |
+| xz-backdoor | CVE-2024-3094 | process_creation | 2/2 | 0/540 | sigma, kql, spl, falco |
+| class-traversal | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-sqli | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-cmdi | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-ssrf | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-rce-child | CWE class | process_creation | 6/6 | 0/541 | sigma, kql, spl, falco |
+
+Every template caught all of its attack-like events and raised no false positives. All templates convert to Sigma, Splunk SPL and Sentinel KQL. Falco output is available only for the 5 process and network templates, because Falco observes runtime activity rather than web server logs.
+
+## Integration verification
+
+This section records which integrations were run against the real tool or service and which were only tested with samples or stubs.
+
+| Integration | Status | Evidence |
+|---|---|---|
+| Trivy 0.77.0 | Verified live | Filesystem, image, secret and config scans, plus a live rescan that closed a gap |
+| Grype 0.124.0 | Verified live | Directory and registry image scans |
+| OSV-Scanner 2.8.1 | Verified live | Source scans and container image archive scans |
+| Gitleaks 8.30.1 | Verified live | Directory scan of a throwaway generated key; the secret value was not stored |
+| Checkov 3.4.18 | Verified live | Directory scan of Dockerfile and Kubernetes manifests |
+| Snyk CLI 1.1310.0 (`snyk test`) | Verified live | Signed in with `snyk auth` and no `SNYK_TOKEN`; 44 findings on a local npm sample project |
+| Snyk Code | **Not run live** | The free Snyk organization returned SNYK-CODE-0005 (Snyk Code not enabled). Parsing is covered by sample SARIF output |
+| Snyk container | Verified live | `snyk container test` on the Juice Shop image archive returned 215 findings |
+| Snyk REST API | Sample and stub only | Sample output and a local stub API server. The REST API path requires `SNYK_TOKEN` |
+| SARIF 2.1.0 | Sample import | Bundled SARIF samples |
+| CISA KEV and EPSS | Verified live | `patchgap intel refresh` fetched KEV 2026.12.23 (1,867 CVEs) and 434,798 EPSS scores |
+| Sigma, Splunk SPL, Sentinel KQL | Converted with pySigma | pySigma 2.5.0, pySigma-backend-splunk 3.3.0, pySigma-backend-kusto 0.4.5. Queries were not executed inside Splunk or Sentinel |
+| Falco | Validated with Falco 0.45.2 | All 5 generated Falco rules passed `falco -V` |
+| Jira | Export only | CSV import file |
+| GitHub Issues | Export and stubbed push | The push path was tested against a local stub server only |
+| Gemini assistant | Verified live | Full tool-calling answers in the CLI and dashboard with `gemini-3.5-flash-lite`. The demo video uses this model |
+| Gemini Helium (`gemini-helium`, default) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
+| OpenAI assistant (optional) | Mocked | Covered by a mocked tool-loop test |
+
+The core scanners, threat intelligence feeds and rule conversion were verified live. Snyk Code, the Snyk REST API, GitHub issue pushing and the OpenAI assistant were not run against their live services, and the generated Splunk and Sentinel queries were not executed inside those platforms.
+
+<p align="center"><img src="assets/results/integrations.png" alt="Scanner integrations" width="90%"></p>
+<p align="center"><b>Figure 5: Scanner integrations</b></p>
+
+The Integrations view of the real-world workspace shows all six scanners available for live scanning, with Snyk connected through the CLI login. The finding counts beside each scanner match the per-scanner totals from the real-world validation. SARIF is import-only by design. The threat intelligence panel confirms the refreshed CISA KEV 2026.12.23 and EPSS 2026-12-27 feeds.
+
+### Live Snyk run
+
+Before the real-world validation, Snyk was checked on a small local npm project pinning lodash 4.17.15, minimist 1.2.5 and axios 0.21.0. It ran through PatchGap using the Snyk CLI's own `snyk auth` login, and nothing was monitored or imported into Snyk.
+
+| Measure | Result |
+|---|---|
+| Snyk exit code | 1 (vulnerabilities found) |
+| Findings parsed | 44 of 44 reported |
+| Severity | 2 critical, 17 high, 24 medium, 1 low |
+| Packages | axios 35, lodash 8, minimist 1 |
+| Example | CVE-2021-23337, lodash 4.17.15 fixed in 4.17.21, CVSS 7.2, CWE-94 |
+| Scan time | 11.4 s |
+
+PatchGap parsed every finding Snyk returned and kept the details needed for prioritization, including the fixed version, CVSS score and CWE. The commands are in [Appendix B](#appendix-b-cli-output).
+
+### Live scanner run
+
+An earlier run exercised Trivy, Grype, OSV-Scanner, Gitleaks and Checkov on a set of small fixtures to confirm each adapter works end to end.
+
+| Measure | Result |
+|---|---|
+| Scanner reports | 281 |
+| Merged findings | 260 |
+| Confirmed by more than one scanner | 12 |
+| CISA KEV findings | 8 |
+| Per scanner | Trivy 125, Grype 120, Checkov 24, OSV-Scanner 11, Gitleaks 1 |
+
+Most fixtures were scanned by a single tool, which is why overlap is low here. On the `app2` fixture, Grype, OSV-Scanner and Trivy were merged into shared findings.
+
+<p align="center"><img src="assets/results/live-scanner-run.png" alt="Live scanner run" width="90%"></p>
+<p align="center"><b>Figure 6: Live scanner run</b></p>
+
+The Findings view of that earlier workspace matches the totals above. The list is filtered to `app2`, where the same Log4j and Commons Text vulnerabilities were reported by Grype, OSV-Scanner and Trivy and appear once each.
+
+### Live rescan
+
+A rescan confirms that a patch gap closes once the vulnerability is fixed. A manifest pinning commons-text 1.9 was scanned and a gap was opened for CVE-2022-42889. The pin was then raised to 1.10.0 and Trivy was run again with `--rescan`. The gap closed, and its detection rule and compensating controls were retired. This matters operationally because temporary rules should not linger after the fix is in place. The full output is in [Appendix B](#appendix-b-cli-output).
+
+### Live Gemini assistant
+
+The built-in assistant was tested with Gemini. `gemini-helium` is the default because it is the strongest generally available Gemini model on the free API tier; `gemini-4-carbon` and `gemini-4-neon` require a paid tier. During testing `gemini-helium` was overloaded and its free-tier daily request quota ran out, so the complete live runs and `docs/demo.mp4` used the fallback model `gemini-3.5-flash-lite`.
+
+In the CLI, the assistant looked up CVE-2021-44228 and reported that it was covered with 2 rules and 3 hits. In the dashboard, asked "Which patch gap should we handle first, and why?", it named G-75BF25 (CVE-2021-44228, P1) after calling `list_gaps` and `get_gap`. This shows the assistant answering from workspace data through its tools. The default model itself was only partially verified.
+
+## Sample workspace
+
+The bundled sample workspace is a fictional environment used for the demo. It shows the full workflow from import through validation and log replay.
+
+| Item | Count |
+|---|---:|
+| Assets | 7 |
+| Scanner reports | 42 |
+| Merged findings | 31 |
+| Findings confirmed by more than one scanner | 5 |
+| Findings in CISA KEV | 11 |
+| Patch gaps opened | 17 |
+| Covered by validated rules | 13 |
+| No detection coverage | 4 |
+| Validated rules | 15 / 15 |
+| Compensating controls | 38 |
+| Suspicious historical events | 7 |
+| Gaps closed by the sample rescan | 4 |
+
+Coverage here is much higher than in the real-world validation because the sample was built around well-known CVEs that PatchGap has templates for. It illustrates how the workflow operates and should not be read as a typical coverage rate.
+
+<p align="center"><img src="assets/results/sample-gaps.png" alt="Sample workspace coverage" width="90%"></p>
+<p align="center"><b>Figure 7: Sample workspace coverage</b></p>
+
+The sample workspace shows 17 open gaps across 7 assets, with 13 covered and 4 without detection. All 15 rules passed validation, and replaying 1,807 historical events flagged 7 as suspicious. The view was captured before the sample rescan, so no gaps are closed yet.
+
+<p align="center"><img src="assets/results/sample-validated-rule.png" alt="Validated CVE-specific rules" width="90%"></p>
+<p align="center"><b>Figure 8: Validated CVE-specific rules</b></p>
+
+CVE-2021-44228 (Log4Shell) on the checkout-api asset has CVE-specific coverage with two validated rules: one for the lookup pattern in web requests and one for a Java process connecting to LDAP or RMI. The second rule is also available as Falco output. The details panel shows the four scanners that reported the vulnerability and the recorded reason patching is delayed. As with Figure 4, each rule's validation counts come from its own test events rather than the larger benchmark corpus.
+
+## Conclusions and limitations
+
+PatchGap reliably ingests and merges output from six scanners on real projects, enriches the results with KEV and EPSS, and reduces a large backlog to a short list of tracked gaps. Its detection rules work as designed on synthetic test data, but the library is small, and on these real targets most vulnerabilities received no detection coverage.
+
+- **Low detection coverage:** CVE-specific templates exist for 21 CVEs, and none appeared in the real-world targets. Class-based rules covered 2.7% of the CVEs found, and neither KEV entry was covered.
+- **Synthetic validation:** Benchmark and rule validation results come from synthetic events written alongside the templates. They do not estimate accuracy on production traffic.
+- **Class-based rules are generic:** A class-based rule matches a broad weakness pattern and may not suit the specific vulnerability it is attached to.
+- **Deduplication limits:** Misconfigurations and secrets reported under different rule IDs by different scanners stay separate, as do non-CVE advisories that share no GHSA alias.
+- **Scanner disagreement:** Scanners differ in what they report, such as kernel headers, dev dependencies and unused modules. PatchGap merges what they report and does not judge which scanner is right.
+- **Limited target set:** Eight targets is a small sample, and Snyk was run on only one image.
+- **Unverified integrations:** Snyk Code, the Snyk REST API, GitHub issue pushing and the OpenAI assistant were not verified live, and Splunk and Sentinel queries were not run in those platforms.
+
+## Appendix A: Automated test suite
+
+The automated tests check PatchGap's behavior across its components. `PATCHGAP_LIVE_TRIVY=1 pytest -v` passed **89 / 89** tests in 9.50 s.
 
 The suite covers scanner parsing and format detection, Snyk command construction and exit-code handling, Snyk REST pagination against a local stub server, secret redaction, custom adapters, deduplication, KEV/EPSS enrichment, prioritization, the rule engine, every detection template, gap lifecycle and rescan, audit tamper detection, persistence, export, ticketing, the agent tool loop, the CLI, the dashboard API and a live Trivy scan.
 
-<details><summary>All test cases</summary>
+<details>
+<summary>All 89 test cases</summary>
 
 - `test_snyk_cli_json`
 - `test_snyk_all_projects_list`
@@ -104,49 +507,12 @@ The suite covers scanner parsing and format detection, Snyk command construction
 
 </details>
 
-## Integration verification
+## Appendix B: CLI output
 
-| Integration | Status | Evidence |
-|---|---|---|
-| Trivy 0.77.0 | Verified live | Filesystem, image, secret and config scans, plus a live rescan that closed a gap |
-| Grype 0.124.0 | Verified live | Directory and registry image scans |
-| OSV-Scanner 2.8.1 | Verified live | Source scans and container image archive scans |
-| Gitleaks 8.30.1 | Verified live | Directory scan of a throwaway generated key; the secret value was not stored |
-| Checkov 3.4.18 | Verified live | Directory scan of Dockerfile and Kubernetes manifests |
-| Snyk CLI 1.1310.0 (`snyk test`) | Verified live | Signed in with `snyk auth` and no `SNYK_TOKEN`; 44 findings on a local npm sample project |
-| Snyk Code | **Not run live** | The free Snyk organization returned SNYK-CODE-0005 (Snyk Code not enabled). Parsing is covered by sample SARIF output |
-| Snyk container | Verified live | `snyk container test` on the Juice Shop image archive returned 215 findings |
-| Snyk REST API | Sample and stub only | Sample output and a local stub API server. The REST API path requires `SNYK_TOKEN` |
-| SARIF 2.1.0 | Sample import | Bundled SARIF samples |
-| CISA KEV and EPSS | Verified live | `patchgap intel refresh` fetched KEV 2026.12.23 (1,867 CVEs) and 434,798 EPSS scores |
-| Sigma, Splunk SPL, Sentinel KQL | Converted with pySigma | pySigma 2.5.0, pySigma-backend-splunk 3.3.0, pySigma-backend-kusto 0.4.5. Queries were not executed inside Splunk or Sentinel |
-| Falco | Validated with Falco 0.45.2 | All 5 generated Falco rules passed `falco -V` |
-| Jira | Export only | CSV import file |
-| GitHub Issues | Export and stubbed push | The push path was tested against a local stub server only |
-| Gemini assistant | Verified live | Full tool-calling answers in the CLI and dashboard with `gemini-3.5-flash-lite`. The demo video uses this model |
-| Gemini Helium (`gemini-helium`, default) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
-| OpenAI assistant (optional) | Mocked | Covered by a mocked tool-loop test |
+These are the command-line sessions behind the integration checks above.
 
-<p align="center"><img src="assets/results/integrations.png" alt="Integrations view" width="90%"></p>
-<p align="center"><b>Figure 1: Integrations view of the real-world validation workspace, with all six scanners ready and the refreshed CISA KEV 2026.12.23 and EPSS 2026-12-27 feeds</b></p>
-
-### Live Gemini assistant
-
-`gemini-helium` is the default because it is the strongest generally available Gemini model on the free API tier; `gemini-4-carbon` and `gemini-4-neon` require a paid tier. During testing `gemini-helium` was overloaded and its free-tier daily request quota ran out, so the complete live runs and `docs/demo.mp4` used the fallback model `gemini-3.5-flash-lite`.
-
-```text
-$ patchgap agent --ask "Summarize CVE-2021-44228 and whether its rules passed validation."
-[gemini-api · gemini-3.5-flash-lite]
-  -> tool overview({}): 31 findings, 17 open gaps, 15 validated rules
-  -> tool find_findings({"query": "CVE-2021-44228"}): 1 matching findings
-  -> tool get_gap({"gap": "CVE-2021-44228"}): CVE-2021-44228 on checkout-api: covered, 2 rules, 3 hits
-```
-
-The dashboard assistant answered "Which patch gap should we handle first, and why?" by naming G-75BF25 (CVE-2021-44228, P1) after calling `list_gaps` and `get_gap`.
-
-### Live Snyk run
-
-A small local npm project pinning lodash 4.17.15, minimist 1.2.5 and axios 0.21.0 was scanned through PatchGap using the Snyk CLI's own `snyk auth` login. Nothing was monitored or imported into Snyk.
+<details>
+<summary>Live Snyk run</summary>
 
 ```text
 $ patchgap integrations
@@ -156,16 +522,10 @@ $ patchgap scan snyk test ./snyk-sample --asset sample-app
 snyk: 44 findings on sample-app
 ```
 
-| Measure | Result |
-|---|---|
-| Snyk exit code | 1 (vulnerabilities found) |
-| Findings parsed | 44 of 44 reported |
-| Severity | 2 critical, 17 high, 24 medium, 1 low |
-| Packages | axios 35, lodash 8, minimist 1 |
-| Example | CVE-2021-23337, lodash 4.17.15 fixed in 4.17.21, CVSS 7.2, CWE-94 |
-| Scan time | 11.4 s |
+</details>
 
-### Live scanner run
+<details>
+<summary>Live scanner run</summary>
 
 ```text
 trivy: 85 findings on app
@@ -198,12 +558,10 @@ Patch gaps    0 open: 0 covered, 0 uncovered; 0 closed
 Rules         0/0 validated, 0 compensating controls
 ```
 
-<p align="center"><img src="assets/results/live-scanner-run.png" alt="Live scanner run findings" width="90%"></p>
-<p align="center"><b>Figure 2: Live scanner run workspace with 260 unique findings from 281 reports, filtered to the app2 asset where Grype, OSV-Scanner and Trivy agree</b></p>
+</details>
 
-### Live rescan
-
-A manifest pinning commons-text 1.9 was scanned, a gap was opened, the pin was raised to 1.10.0, and Trivy was run again with `--rescan`.
+<details>
+<summary>Live rescan</summary>
 
 ```text
 trivy: 11 findings on svc
@@ -229,200 +587,17 @@ G-9F85F6  CVE-2022-42889 on svc  [closed]
   Control    C-be505a88 admission retired  Kubernetes admission guard
 ```
 
-## Real-world scan validation
+</details>
 
-Eight real targets were scanned through `patchgap scan` on December 27, 2026. Only source checkouts and image contents were inspected; none of the applications were built, started or exposed. The raw scanner output was then imported into one workspace with `patchgap import` so the counts below reflect the fixes made during this run. Raw reports and the scanned targets are not stored in this repository.
+<details>
+<summary>Live Gemini assistant</summary>
 
-### Targets
+```text
+$ patchgap agent --ask "Summarize CVE-2021-44228 and whether its rules passed validation."
+[gemini-api · gemini-3.5-flash-lite]
+  -> tool overview({}): 31 findings, 17 open gaps, 15 validated rules
+  -> tool find_findings({"query": "CVE-2021-44228"}): 1 matching findings
+  -> tool get_gap({"gap": "CVE-2021-44228"}): CVE-2021-44228 on checkout-api: covered, 2 rules, 3 hits
+```
 
-| Target | Type | Version or commit | Identifier |
-|---|---|---|---|
-| OWASP Juice Shop | Source (npm) | 20.5.0, 2026-12-19 | `juice-shop/juice-shop@2ce4a9b` |
-| OWASP Juice Shop | Image | `bkimminich/juice-shop:v20.5.0` | `sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09` |
-| DVWA | Source (PHP) | v1.10 development, 2026-12-11 | `digininja/DVWA@5c41a21` |
-| DVWA | Image | `ghcr.io/digininja/dvwa:latest` | `sha256:563ed76f172b2199824bf02a091c22187f9b3771ad022a887979e0bf34ed9d1d` |
-| GoVWA | Source (Go) | 2025-02-20 | `0c34/govwa@4058f79` |
-| nginx | Image | `nginx:1.30.9` | `sha256:3365b0811db5367912f2591c660ec6b4ec3795f3a9e02f675104d1bd25bbb652` |
-| Python | Image | `python:3.14.11-slim` | `sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0` |
-| FathomK8 | Source (npm, Dockerfile) | 2026-11-20 | `ritvikindupuri/FathomK8@7bfbd5f` |
-
-Images were pinned by digest. Trivy and Grype pulled them from the registry, and OSV-Scanner and Snyk read `linux/amd64` tarballs of the same digests. Source targets were shallow clones, except FathomK8, which was exported from a local checkout of that commit. Only aggregate counts are published for FathomK8.
-
-### Per-scanner findings and time
-
-Each cell is the number of findings after PatchGap's normalization, followed by wall-clock scan time. Trivy counts include misconfiguration and secret findings.
-
-| Target | Trivy | Grype | OSV-Scanner | Snyk | Gitleaks | Checkov |
-|---|---|---|---|---|---|---|
-| Juice Shop source | 228 (3.8 s) | 133 (15.5 s) | 160 (2.4 s) | 157 (17.7 s) | 74 (1.9 s) | 145 (70.2 s) |
-| Juice Shop image | 226 (6.8 s) | 169 (12.0 s) | 154 (9.3 s) | 215 (12.9 s) | n/a | n/a |
-| DVWA source | 4 (1.3 s) | 0 (3.3 s) | 0 (0.5 s) | 0 (12.9 s) | 1 (0.8 s) | 10 (5.6 s) |
-| DVWA image | 2,769 (8.7 s) | 454 (32.1 s) | 427 (19.7 s) | not run | n/a | n/a |
-| GoVWA source | 12 (1.2 s) | 3 (3.1 s) | 5 (2.4 s) | 0 (12.2 s) | 0 (0.7 s) | 3 (3.4 s) |
-| nginx image | 275 (19.6 s) | 268 (10.5 s) | 271 (6.3 s) | not run | n/a | n/a |
-| Python image | 135 (2.0 s) | 127 (6.5 s) | 119 (7.2 s) | not run | n/a | n/a |
-| FathomK8 source | 2 (1.2 s) | 0 (3.2 s) | 4 (1.0 s) | 0 (9.3 s) | 0 (0.7 s) | 2 (3.1 s) |
-
-All 37 scans together took 331 s. Times include PatchGap startup and depend on network speed and cached scanner databases.
-
-### Snyk outcomes
-
-Snyk ran through the CLI's `snyk auth` login. Nothing was monitored or imported into Snyk, and image scanning was limited to one image.
-
-| Target | Command | Outcome |
-|---|---|---|
-| Juice Shop source | `snyk test --all-projects` | 157 findings across the root and frontend npm projects |
-| Juice Shop image | `snyk container test docker-archive:...` | 215 findings from the OS layer and two npm applications |
-| DVWA source | `snyk test --all-projects` | 0 findings in the only manifest, a Composer lockfile with 12 dependencies |
-| GoVWA source | `snyk test` | 0 findings across 53 Go modules. The other scanners flagged gin and `golang.org/x/*` modules that GoVWA lists but does not import directly, which is the likely reason Snyk skipped them |
-| FathomK8 source | `snyk test` | 0 findings across 106 npm dependencies |
-
-### Merge and scanner overlap
-
-| Target | Reports | Merged | Vulnerabilities | Misconfigs | Secrets | CVEs | Found by all vuln scanners | Found by 2+ | Found by one |
-|---|---|---|---|---|---|---|---|---|---|
-| Juice Shop source | 897 | 499 | 188 | 232 | 79 | 176 | 130 | 135 | 53 |
-| Juice Shop image | 764 | 291 | 221 | 65 | 5 | 209 | 150 | 170 | 51 |
-| DVWA source | 15 | 15 | 0 | 14 | 1 | 0 | n/a | n/a | n/a |
-| DVWA image | 3,650 | 2,802 | 2,802 | 0 | 0 | 2,771 | 424 | 424 | 2,378 |
-| GoVWA source | 23 | 15 | 10 | 5 | 0 | 10 | 0 | 5 | 5 |
-| nginx image | 814 | 286 | 286 | 0 | 0 | 271 | 260 | 268 | 18 |
-| Python image | 381 | 145 | 145 | 0 | 0 | 130 | 118 | 118 | 27 |
-| FathomK8 source | 8 | 8 | 4 | 4 | 0 | 4 | 0 | 0 | 4 |
-| **Total** | **6,552** | **4,061** | **3,656** | **320** | **85** | **3,571** | | **1,120** | **2,536** |
-
-The CVE total counts each target and CVE pair, so the same CVE on two targets counts twice. There were 3,014 distinct CVEs.
-
-Across all eight targets the scanners reported 3,651 (Trivy), 1,154 (Grype), 1,140 (OSV-Scanner), 372 (Snyk), 160 (Checkov) and 75 (Gitleaks) findings.
-
-<p align="center"><img src="assets/results/realworld-findings.png" alt="Real-world findings overview" width="90%"></p>
-<p align="center"><b>Figure 3: Real-world validation workspace with 4,061 unique findings across all eight targets, by severity and scanner</b></p>
-
-The dashboard counts 6,641 scanner reports, while the table above counts 6,552. The dashboard counts every source entry, and one scanner can list the same issue more than once, for example in two package locations or under two advisory IDs. Those 89 extra entries are folded into the 6,552 per-scanner findings in the table. The severity chart covers all 4,061 findings, including misconfigurations and secrets: 113 critical, 887 high, 2,420 medium, 608 low and 33 unknown.
-
-- **DVWA image:** 2,329 of the Trivy-only CVEs come from the `linux-libc-dev` kernel headers package, which Grype and OSV-Scanner do not report. Grype alone reported 15 CVEs in the PHP binaries.
-- **Juice Shop source:** OSV-Scanner alone reported 25 findings, 14 of them in dev-only dependencies. Snyk alone reported 25.
-- **Juice Shop image:** Snyk alone reported 48 findings, mostly from the frontend `package.json`, including the KEV-listed Vite CVE below.
-- **nginx and Python images:** Most Trivy-only entries are Debian `TEMP-` placeholder advisories. On Python, Grype alone reported 9 CVEs in the Python interpreter binary.
-- **GoVWA source:** Trivy alone reported 5 `golang.org/x/text` CVEs.
-- **DVWA source:** No dependency CVEs. DVWA's intentional weaknesses are in its own code, which dependency scanners do not assess.
-- **FathomK8 source:** The 4 CVEs were reported only by OSV-Scanner and sit in dev dependencies. No secrets were found.
-
-<p align="center"><img src="assets/results/realworld-overlap.png" alt="Scanner overlap on Juice Shop source" width="90%"></p>
-<p align="center"><b>Figure 4: Juice Shop source findings filtered to Snyk, with CVE-2026-140097 expanded to show the four scanner IDs merged into one finding</b></p>
-
-### Enrichment and detection coverage
-
-The workspace used a refreshed feed: CISA KEV 2026.12.23 and the full EPSS feed from 2026-12-27. EPSS scores were available for 3,563 of 3,571 target and CVE pairs.
-
-| Target | CVEs | CISA KEV | CVE-specific | Class-based | None |
-|---|---|---|---|---|---|
-| Juice Shop source | 176 | 1 | 0 | 32 | 144 |
-| Juice Shop image | 209 | 1 | 0 | 25 | 184 |
-| DVWA source | 0 | 0 | 0 | 0 | 0 |
-| DVWA image | 2,771 | 1 | 0 | 19 | 2,752 |
-| GoVWA source | 10 | 0 | 0 | 1 | 9 |
-| nginx image | 271 | 0 | 0 | 8 | 263 |
-| Python image | 130 | 0 | 0 | 11 | 119 |
-| FathomK8 source | 4 | 0 | 0 | 2 | 2 |
-| **Total** | **3,571** | **3** | **0** | **98 (2.7%)** | **3,473 (97.3%)** |
-
-Excluding the DVWA image's kernel header CVEs, class-based coverage is 98 of 1,242 (7.9%). None of the 21 CVEs with curated templates appeared in these targets. Most uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE at all (2,228 on the DVWA image).
-
-Two KEV entries were found, and neither has detection coverage:
-
-- CVE-2026-140097 in Vite 8.3.0 (EPSS 0.59, CWE-116) on both Juice Shop targets.
-- CVE-2026-123158 in OpenSSH (EPSS 0.92, CWE-394) on the DVWA image, with no fixed version reported.
-
-### Patch gaps
-
-Gaps were opened under four scenarios. Assets used the default medium criticality.
-
-| Scenario | Gaps opened | CVE-specific | Class-based | None | Rules validated |
-|---|---|---|---|---|---|
-| Internal, default (`patchgap open`) | 1 | 0 | 0 | 1 | 0 / 0 |
-| Internal, `--include-patchable` | 3 | 0 | 0 | 3 | 0 / 0 |
-| Internet-facing, default | 40 | 0 | 5 (12.5%) | 35 | 5 / 5 |
-| Internet-facing, `--include-patchable` | 74 | 0 | 13 (17.6%) | 61 | 13 / 13 |
-
-Opening the 74 gaps took 0.2 s. Exporting that workspace succeeded and its audit chain verified. The validated rules are generic class patterns checked against synthetic events, so they are a starting point rather than confirmed detection of these specific CVEs.
-
-<p align="center"><img src="assets/results/realworld-gaps.png" alt="Internet-facing patch gaps" width="90%"></p>
-<p align="center"><b>Figure 5: Internet-facing scenario with 40 open gaps, 5 covered and 35 without detection (12.5% covered, shown rounded to 13%)</b></p>
-
-<p align="center"><img src="assets/results/realworld-covered-gap.png" alt="Covered real-world gap" width="90%"></p>
-<p align="center"><b>Figure 6: CVE-2020-15778 on the DVWA image, covered by a generic class rule for CWE-78 that passed validation</b></p>
-
-A single rule's validation uses that template's own test events, so the counts in Figure 6 are smaller than the expanded benchmark corpus below.
-
-### Fixes made during this run
-
-- OS package findings are now keyed by source package, so Trivy's and Grype's binary packages (such as `libc6`) merge with OSV-Scanner's and Snyk's source packages (such as `glibc`).
-- OSV-Scanner fixed versions are taken only from the matching ecosystem and distribution release.
-- Advisories without a CVE merge on a shared GHSA alias.
-- OSV-Scanner gained an `archive` mode for scanning a saved image tarball without a Docker daemon.
-
-## Benchmark
-
-`patchgap bench --runs 5`
-
-| Metric | Result |
-|---|---|
-| Templates validated | 24 / 24 |
-| Detection rate | 100.0% (166 / 166) |
-| False positives | 0 / 12,964 |
-| Rule build, conversion and validation | p50 5.37 ms, p95 8.28 ms |
-| Full sample pipeline (import, merge, open gaps, validate) | 105.6 ms median |
-| Replay | 1,807 events in 8 ms median (499,240 rule evaluations/s) |
-| Audit chain | Verified, 69 entries |
-
-Attack-like events are the synthetic examples written for each template plus case and context variations. Benign events are each template's look-alikes, a shared corpus of ordinary traffic and 500 generated events. Because these events were authored alongside the templates, the numbers show that the rules behave as designed. They are not an estimate of accuracy on production traffic.
-
-| Template | CVEs | Log source | Detected | False positives | Formats |
-|---|---|---|---|---|---|
-| log4shell | CVE-2021-44228, CVE-2021-45046 | webserver | 15/15 | 0/541 | sigma, kql, spl |
-| log4shell-egress | CVE-2021-44228, CVE-2021-45046 | network_connection | 6/6 | 0/541 | sigma, kql, spl, falco |
-| spring4shell | CVE-2022-22965 | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| text4shell | CVE-2022-42889 | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| struts-ognl | CVE-2017-5638 | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| apache-traversal | CVE-2021-41773, CVE-2021-42013 | webserver | 9/9 | 0/541 | sigma, kql, spl |
-| shellshock | CVE-2014-6271, CVE-2014-7169 | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| confluence-setup | CVE-2023-22515 | webserver | 6/6 | 0/541 | sigma, kql, spl |
-| confluence-ognl | CVE-2022-26134 | webserver | 6/6 | 0/540 | sigma, kql, spl |
-| php-cgi | CVE-2024-4577 | webserver | 6/6 | 0/540 | sigma, kql, spl |
-| proxylogon | CVE-2021-26855 | webserver | 6/6 | 0/540 | sigma, kql, spl |
-| moveit | CVE-2023-34362 | webserver | 6/6 | 0/540 | sigma, kql, spl |
-| nextjs-middleware | CVE-2025-29927 | webserver | 6/6 | 0/540 | sigma, kql, spl |
-| spring-cloud-function | CVE-2022-22963 | webserver | 3/3 | 0/539 | sigma, kql, spl |
-| jenkins-cli | CVE-2024-23897 | webserver | 6/6 | 0/541 | sigma, kql, spl |
-| tomcat-put | CVE-2025-24813 | webserver | 3/3 | 0/540 | sigma, kql, spl |
-| activemq-shell | CVE-2023-46604 | process_creation | 4/4 | 0/540 | sigma, kql, spl, falco |
-| pwnkit | CVE-2021-4034 | process_creation | 4/4 | 0/539 | sigma, kql, spl, falco |
-| xz-backdoor | CVE-2024-3094 | process_creation | 2/2 | 0/540 | sigma, kql, spl, falco |
-| class-traversal | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| class-sqli | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| class-cmdi | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| class-ssrf | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
-| class-rce-child | CWE class | process_creation | 6/6 | 0/541 | sigma, kql, spl, falco |
-
-## Sample workspace
-
-| Item | Count |
-|---|---|
-| Assets | 7 |
-| Scanner reports merged | 42 into 31 unique findings |
-| Findings confirmed by more than one scanner | 5 |
-| Findings in CISA KEV | 11 |
-| Patch gaps opened | 17 |
-| Covered by validated rules | 13 |
-| No detection coverage | 4 |
-| Validated rules | 15 / 15 |
-| Compensating controls | 38 |
-| Suspicious historical events | 7 |
-| Gaps closed by the sample rescan | 4 |
-
-<p align="center"><img src="assets/results/sample-gaps.png" alt="Sample workspace patch gaps" width="90%"></p>
-<p align="center"><b>Figure 7: Sample workspace with 17 open gaps, 13 covered, 4 without detection, 15 of 15 rules validated and 7 suspicious events</b></p>
-
-<p align="center"><img src="assets/results/sample-validated-rule.png" alt="Validated CVE-specific rules" width="90%"></p>
-<p align="center"><b>Figure 8: CVE-2021-44228 in the sample workspace, with CVE-specific coverage and two validated rules</b></p>
+</details>
