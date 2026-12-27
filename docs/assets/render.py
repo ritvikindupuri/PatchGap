@@ -1,6 +1,8 @@
 """Render the PatchGap architecture diagram."""
 
+import base64
 import os
+import struct
 
 import cairosvg
 
@@ -48,6 +50,47 @@ def card(x, y, glyph, color, title, sub):
             f'font-weight="bold" fill="{INK}">{esc(title)}</text>'
             f'<text x="{cx}" y="{y + 134}" text-anchor="middle" font-family="{FONT}" font-size="15" '
             f'fill="{SUB}">{esc(sub)}</text>')
+
+
+LOGOS = os.path.join(HERE, "logos")
+
+
+def logo(name, cx, cy, mw, mh):
+    """Place an official logo centered at (cx, cy), fitted inside mw x mh."""
+    with open(os.path.join(LOGOS, name + ".png"), "rb") as f:
+        raw = f.read()
+    iw, ih = struct.unpack(">II", raw[16:24])
+    k = min(mw / iw, mh / ih)
+    w, h = iw * k, ih * k
+    data = base64.b64encode(raw).decode()
+    return (f'<image x="{cx - w / 2:.1f}" y="{cy - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" '
+            f'xlink:href="data:image/png;base64,{data}"/>')
+
+
+def logo_row(cx, cy, items, gap=16):
+    total = sum(it[1] for it in items) + gap * (len(items) - 1)
+    x = cx - total / 2
+    out = []
+    for it in items:
+        name, w, h = it[:3]
+        out.append(logo(name, x + w / 2, cy, w, h))
+        if len(it) > 3:
+            out.append(f'<text x="{x + w / 2:.1f}" y="{cy + h / 2 + 17:.1f}" text-anchor="middle" font-family="{FONT}" '
+                       f'font-size="12" fill="{SUB}">{esc(it[3])}</text>')
+        x += w + gap
+    return "".join(out)
+
+
+def logo_card(x, y, h, color, title, sub, rows):
+    cx = x + CW / 2
+    out = f'<rect x="{x}" y="{y}" width="{CW}" height="{h}" rx="8" fill="#FFFFFF" stroke="{color}" stroke-width="1.6"/>'
+    for ry, items in rows:
+        out += logo_row(cx, y + ry, items)
+    out += (f'<text x="{cx}" y="{y + h - 52}" text-anchor="middle" font-family="{FONT}" font-size="19" '
+            f'font-weight="bold" fill="{INK}">{esc(title)}</text>'
+            f'<text x="{cx}" y="{y + h - 26}" text-anchor="middle" font-family="{FONT}" font-size="15" '
+            f'fill="{SUB}">{esc(sub)}</text>')
+    return out
 
 
 def path_d(pts, r=8):
@@ -110,7 +153,7 @@ GLYPH.update({
     "siem": '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
 })
 
-p = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+p = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
      '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
      f'<path d="M0 0L10 5L0 10z" fill="{LINE}"/></marker>'
      '<marker id="arrs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
@@ -130,10 +173,10 @@ p.append(boundary(LX, LY, CW + 60, BY + CH + 30 - LY, "#1A9C37", "#1A9C37", dash
 p.append(text(LX + 16, LY + 28, "Detection Lab", 16, True, "#157A2B"))
 p.append(text(LX + 16, LY + 50, "only passing rules leave", 14, False, "#157A2B"))
 
-p.append(boundary(24, 172, CW + 52, BY + CH + 30 - 172, "#F5F5F5", "#666666", sw=1.6))
+p.append(boundary(24, 172, CW + 52, 900 - 172, "#F5F5F5", "#666666", sw=1.6))
 p.append(text(40, 202, "External Sources", 16, True, "#444E5A"))
 
-p.append(boundary(X4 - 26, 172, CW + 52, BY + CH + 30 - 172, "#F5F5F5", "#666666", sw=1.6))
+p.append(boundary(X4 - 26, 172, CW + 52, 900 - 172, "#F5F5F5", "#666666", sw=1.6))
 p.append(text(X4 - 10, 202, "Security Team", 16, True, "#444E5A"))
 
 UX, UY = X2 - 30, 1010
@@ -173,16 +216,24 @@ v(c(X1) + 70, TY + CH, BY, "ingest records", None, 600)
 p.append(arrow([(c(X2) + 80, TY), (c(X2) + 80, 50), (c(X4), 50), (c(X4), TY)], both=True))
 labels.append(label(1800, 50, "analyst questions + advice"))
 
-p.append(card(X0, TY, "scan", "#232F3E", "Security Scanners", "Snyk, Trivy, Grype and more"))
-p.append(card(X0, BY, "intel", "#DD344C", "Threat Intelligence", "CISA KEV and EPSS feeds"))
+p.append(logo_card(X0, TY - 20, 300, "#232F3E", "Security Scanners", "Vulnerability, secret and IaC scans", [
+    (44, [("snyk", 52, 50, "Snyk"), ("trivy", 52, 50, "Trivy"), ("grype", 52, 50), ("gitleaks", 52, 50, "Gitleaks")]),
+    (150, [("osv", 96, 40, "OSV-Scanner"), ("checkov", 130, 40)]),
+]))
+p.append(logo_card(X0, BY - 20, 200, "#DD344C", "Threat Intelligence", "CISA KEV and EPSS feeds", [
+    (66, [("cisa", 84, 84), ("epss", 150, 40)]),
+]))
 p.append(card(X1, TY, "merge", "#ED7100", "Finding Merger", "Deduplicates and enriches findings"))
 p.append(card(X2, TY, "track", "#8C4FFF", "Gap Tracker", "Owns deadlines and rescans"))
-p.append(card(X3, TY, "rule", "#1A9C37", "Rule Builder", "Drafts detections and controls"))
+p.append(logo_card(X3, TY, CH, "#1A9C37", "Rule Builder", "Drafts Sigma rules and controls", [(44, [("sigma", 58, 58)])]))
 p.append(card(X3, BY, "flask", "#1A9C37", "Rule Validator", "Tests attack and benign events"))
 p.append(card(X2, BY, "replay", "#DD344C", "Log Replay", "Flags earlier exploitation"))
 p.append(card(X1, BY, "audit", "#7C3AED", "Audit Trail", "Hash-chained record of changes"))
-p.append(card(X4, TY, "console", "#E7157B", "Analyst Workspace", "CLI, dashboard and AI agent"))
-p.append(card(X4, BY, "siem", "#007CBD", "SIEM and Ticketing", "Sentinel, Splunk, Falco, Jira"))
+p.append(logo_card(X4, TY, 190, "#E7157B", "Analyst Workspace", "CLI, dashboard and AI assistant", [(44, [("openai", 52, 50, "OpenAI")])]))
+p.append(logo_card(X4, BY - 110, 300, "#007CBD", "SIEM and Ticketing", "Detection and ticket handoff", [
+    (44, [("sentinel", 56, 48, "Sentinel"), ("splunk", 110, 48), ("falco", 52, 48, "Falco")]),
+    (140, [("jira", 56, 46, "Jira"), ("github", 56, 46, "GitHub")]),
+]))
 p.append(card(X2, LOGY, "logs", "#687078", "Historical Logs", "Past web and host events"))
 
 p.extend(labels)
