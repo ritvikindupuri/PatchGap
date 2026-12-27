@@ -17,7 +17,8 @@
   <a href="#usage-guide">Usage Guide</a> &bull;
   <a href="#benchmarks--audit-results">Benchmarks &amp; Audit Results</a> &bull;
   <a href="#known-limits">Known Limits</a> &bull;
-  <a href="docs/RESULTS.md">Full Results</a>
+  <a href="docs/RESULTS.md">Full Results</a> &bull;
+  <a href="docs/PatchGap_Technical_Documentation.pdf">Technical Documentation (PDF)</a>
 </p>
 
 ---
@@ -277,7 +278,7 @@ npm run build
 
 ## Benchmarks & Audit Results
 
-Full per-template results, live scanner output and the test list are in [`docs/RESULTS.md`](docs/RESULTS.md).
+Full per-template results, live scanner output and the test list are in [`docs/RESULTS.md`](docs/RESULTS.md). The **[Technical Documentation PDF](docs/PatchGap_Technical_Documentation.pdf)** covers the architecture, scanner ingestion, detection validation and results.
 
 | Metric | Result |
 |--------|--------|
