@@ -10,7 +10,7 @@ export function Card({ children, className, title, subtitle, actions, flush }: {
   children: ReactNode; className?: string; title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode; flush?: boolean;
 }) {
   return (
-    <section className={cx("rounded-lg border border-line bg-surface", className)}>
+    <section className={cx("rounded-lg border border-line bg-surface shadow-[0_1px_2px_rgba(17,24,39,0.04)]", className)}>
       {(title || actions) && (
         <header className="flex h-12 items-center justify-between gap-3 border-b border-line px-5">
           <div className="flex min-w-0 items-baseline gap-2">
@@ -42,15 +42,24 @@ const toneDot: Record<Tone, string> = {
   accent: "bg-accent",
 };
 
+const toneBg: Record<Tone, string> = {
+  ok: "border-teal-200 bg-teal-50",
+  warn: "border-amber-200 bg-amber-50",
+  bad: "border-red-200 bg-red-50",
+  neutral: "border-line bg-elevated",
+  accent: "border-indigo-200 bg-accent-soft",
+};
+
 export function Badge({ children, tone = "neutral", dot = false, mono = true, className }: {
   children: ReactNode; tone?: Tone; dot?: boolean; mono?: boolean; className?: string;
 }) {
   return (
     <span
       className={cx(
-        "inline-flex h-[20px] items-center gap-1.5 rounded-[5px] border border-line bg-elevated px-1.5 text-[11px] font-medium leading-none whitespace-nowrap",
+        "inline-flex h-[20px] items-center gap-1.5 rounded-[5px] border px-1.5 text-[11px] font-medium leading-none whitespace-nowrap",
         mono && "font-mono",
         toneText[tone],
+        toneBg[tone],
         className,
       )}
     >
@@ -64,8 +73,8 @@ export function Button({ children, onClick, variant = "secondary", disabled, cla
   children: ReactNode; onClick?: () => void; variant?: "primary" | "secondary" | "ghost"; disabled?: boolean; className?: string; type?: "button" | "submit";
 }) {
   const styles = {
-    primary: "bg-fg text-[#0b0c0f] hover:bg-white border-transparent font-medium",
-    secondary: "bg-elevated text-fg border-line hover:border-line-strong hover:bg-hover",
+    primary: "bg-accent text-white hover:bg-accent-strong border-transparent font-medium",
+    secondary: "bg-surface text-fg border-line-strong hover:bg-elevated",
     ghost: "bg-transparent text-fg-2 border-transparent hover:bg-elevated hover:text-fg",
   }[variant];
   return (
@@ -88,7 +97,7 @@ export function Segmented<T extends string>({ value, onChange, options }: {
   value: T; onChange: (v: T) => void; options: { value: T; label: string }[];
 }) {
   return (
-    <div className="inline-flex h-7 items-center rounded-md border border-line bg-canvas p-0.5">
+    <div className="inline-flex h-7 items-center rounded-md border border-line bg-elevated p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -96,7 +105,7 @@ export function Segmented<T extends string>({ value, onChange, options }: {
           onClick={() => onChange(o.value)}
           className={cx(
             "h-[22px] rounded-[4px] px-2 text-[11.5px] font-medium transition-colors",
-            value === o.value ? "bg-elevated text-fg shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]" : "text-muted hover:text-fg-2",
+            value === o.value ? "bg-surface text-accent-strong shadow-[0_1px_2px_rgba(17,24,39,0.12)]" : "text-muted hover:text-fg-2",
           )}
         >
           {o.label}
@@ -108,9 +117,9 @@ export function Segmented<T extends string>({ value, onChange, options }: {
 
 export function MetricStrip({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
   return (
-    <div className="grid grid-cols-4 overflow-hidden rounded-lg border border-line bg-surface">
+    <div className="grid grid-cols-4 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
       {items.map((it, i) => (
-        <div key={it.label} className={cx("px-5 py-5", i > 0 && "border-l border-line")}>
+        <div key={it.label} className={cx("px-5 py-4", i > 0 && "border-l border-line")}>
           <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">{it.label}</div>
           <div className="mt-2 flex h-7 items-center text-[20px] font-semibold leading-none tracking-[-0.02em] text-fg num">{it.value}</div>
           {it.hint && <div className="mt-1.5 truncate text-[11.5px] text-muted">{it.hint}</div>}

@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown, ChevronRight, ShieldAlert } from "lucide-react"
 import { Page, type Ctx } from "../App";
 import { day, scannerLabel, when } from "../api";
 import { Badge, Button, Card, CopyButton, cx, Empty, KV, MetricStrip, Segmented } from "../components/ui";
+import { GapCharts } from "../components/Charts";
 import type { Control, Gap, Rule } from "../types";
 
 const STATUS: Record<string, { label: string; tone: "ok" | "warn" | "bad" | "neutral" | "accent" }> = {
@@ -18,7 +19,7 @@ export function Status({ s }: { s: string }) {
   return <Badge tone={m.tone} dot mono={false}>{m.label}</Badge>;
 }
 function Tier({ t }: { t: string }) {
-  return <span className={cx("mono text-[12px] font-medium", t === "P1" ? "text-bad" : t === "P2" ? "text-warn" : "text-fg-2")}>{t}</span>;
+  return <span className={cx("mono text-[12px] font-medium", t === "P1" ? "text-bad" : t === "P2" ? "text-[#c2410c]" : t === "P3" ? "text-[#a16207]" : "text-fg-2")}>{t}</span>;
 }
 
 export function GapsView({ ctx, gapId, setGapId }: { ctx: Ctx; gapId: string | null; setGapId: (id: string | null) => void }) {
@@ -44,7 +45,7 @@ export function GapsView({ ctx, gapId, setGapId }: { ctx: Ctx; gapId: string | n
   return (
     <Page title="Patch gaps" subtitle="Serious vulnerabilities waiting on a patch, and the temporary protection covering them."
       actions={<a href="/api/export" download onClick={() => setTimeout(ctx.refresh, 800)}
-        className="inline-flex h-8 items-center rounded-md bg-fg px-3 text-[12.5px] font-medium text-[#0b0c0f] hover:bg-white">Export report</a>}>
+        className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-[12.5px] font-medium text-white hover:bg-accent-strong">Export report</a>}>
       <MetricStrip items={[
         { label: "Open gaps", value: s.gaps_open, hint: `Across ${s.assets} assets` },
         { label: "Covered", value: s.covered, hint: "Validated detection in place" },
@@ -52,17 +53,19 @@ export function GapsView({ ctx, gapId, setGapId }: { ctx: Ctx; gapId: string | n
         { label: "Suspicious events", value: s.hits, hint: "Matched in past logs" },
       ]} />
 
+      <GapCharts gaps={state.gaps} />
+
       <div className="grid grid-cols-3 gap-4">
         {steps.map((st) => (
-          <div key={st.key} className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5">
+          <div key={st.key} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-[11.5px] text-fg-2 num">{st.n}</span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11.5px] font-medium text-accent-strong num">{st.n}</span>
               <div className="min-w-0">
                 <div className="font-medium">{st.title}</div>
-                <div className="mt-0.5 text-[12.5px] text-muted">{st.text}</div>
+                <div className="mt-0.5 text-[12px] text-muted">{st.text}</div>
               </div>
             </div>
-            <Button className="self-start" onClick={st.run} disabled={!!busy || (st.key === "rescan" && state.dataset !== "sample")}>{busy === st.key ? "Working…" : st.label}</Button>
+            <Button onClick={st.run} disabled={!!busy || (st.key === "rescan" && state.dataset !== "sample")}>{busy === st.key ? "Working…" : st.label}</Button>
           </div>
         ))}
       </div>

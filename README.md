@@ -74,7 +74,7 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
   A tool-using assistant answers questions about gaps, findings, rules and replay results, and can propose a detection draft that must pass the same validation. It uses Google Gemini (`gemini-helium`) when a key is set, can optionally use OpenAI, and falls back to a deterministic offline mode. It only advises and drafts and never deploys anything.
 
 * **Local Dashboard:**
-  `patchgap ui` serves a dashboard for working through patch gaps, reviewing findings and scanner sources, managing integrations and talking to the assistant.
+  `patchgap ui` serves a dashboard for working through patch gaps, reviewing findings and scanner sources, managing integrations and talking to the assistant. Charts show detection coverage, gaps by priority, upcoming deadlines, and findings by severity and scanner.
 
 ---
 
@@ -190,7 +190,7 @@ $env:GEMINI_API_KEY = "your-gemini-key"
 
 ## Usage Guide
 
-**Demo Video:** [Watch the 112-second CLI + dashboard demo (docs/demo.mp4)](docs/demo.mp4)
+**Demo Video:** [Watch the 125-second CLI + dashboard demo (docs/demo.mp4)](docs/demo.mp4)
 
 ### Try the sample workspace
 ```bash

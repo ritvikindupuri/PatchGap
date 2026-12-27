@@ -1,19 +1,22 @@
-export function Logo({ size = 28 }: { size?: number }) {
+export function Logo({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} aria-label="PatchGap" viewBox="0 0 64 64" fill="none">
+    <svg width={size} height={size} aria-label="PatchGap" viewBox="0 0 64 64">
     <defs>
-    <linearGradient id="pg-l" gradientUnits="userSpaceOnUse" x1="6" y1="10" x2="24" y2="58"><stop offset="0" stopColor="#5C9DFF"/><stop offset="1" stopColor="#2A55E4"/></linearGradient>
-    <linearGradient id="pg-r" gradientUnits="userSpaceOnUse" x1="40" y1="10" x2="58" y2="58"><stop offset="0" stopColor="#8C80FF"/><stop offset="1" stopColor="#5446D6"/></linearGradient>
-    <linearGradient id="pg-b" gradientUnits="userSpaceOnUse" x1="8" y1="14" x2="56" y2="46"><stop offset="0" stopColor="#3DE4C7"/><stop offset="1" stopColor="#0E9BA9"/></linearGradient>
+    <linearGradient id="pg-s" gradientUnits="userSpaceOnUse" x1="10" y1="4" x2="54" y2="60"><stop offset="0" stopColor="#4F7CFF"/><stop offset="1" stopColor="#2B47D9"/></linearGradient>
+    <linearGradient id="pg-p" gradientUnits="userSpaceOnUse" x1="13" y1="25" x2="51" y2="37"><stop offset="0" stopColor="#2DD4BF"/><stop offset="1" stopColor="#0D9488"/></linearGradient>
+    <clipPath id="pg-c"><path d="M30.6 4.5a4 4 0 0 1 2.8 0L52.4 11.6A4 4 0 0 1 55 15.3V30c0 14.2-9 23.9-21.2 29.2a4.5 4.5 0 0 1-3.6 0C18 53.9 9 44.2 9 30V15.3a4 4 0 0 1 2.6-3.7Z"/></clipPath>
     </defs>
-    <path d="M7 20.2a2 2 0 0 1 1-1.7L19 12v38.5L10 55.7A2 2 0 0 1 7 54Z" fill="url(#pg-l)"/>
-    <path d="M19 12l5 2.9v32.7l-5 2.9Z" fill="#1E41B5"/>
-    <path d="M57 20.2a2 2 0 0 0-1-1.7L45 12v38.5l9 5.2a2 2 0 0 0 3-1.7Z" fill="url(#pg-r)"/>
-    <path d="M45 12l-5 2.9v32.7l5 2.9Z" fill="#3D35A8"/>
-    <path d="M30 24h4v12h-4Z" fill="#0C8794"/>
-    <path d="M11 35c2.5-13 10-21 21-21s18.5 8 21 21h-7.5C43.5 26 38.5 21.5 32 21.5S20.5 26 18.5 35Z" fill="url(#pg-b)"/>
-    <path d="M5 35h54v4.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z" fill="url(#pg-b)"/>
-    <path d="M7 41.5h50l-2.5 3h-45Z" fill="#0B7F8C"/>
+    <g clipPath="url(#pg-c)">
+    <rect width="64" height="64" fill="url(#pg-s)"/>
+    <path d="M34 2 28.5 16 36 24 28 38 35 46 31 62" fill="none" stroke="#FFFFFF" strokeWidth="4.2" strokeLinejoin="round"/>
+    </g>
+    <g transform="rotate(-35 32 31)">
+    <rect x="10.5" y="22.5" width="43" height="17" rx="8.5" fill="#FFFFFF"/>
+    <rect x="13" y="25" width="38" height="12" rx="6" fill="url(#pg-p)"/>
+    <rect x="26" y="25" width="12" height="12" fill="#E6FFFA"/>
+    <circle cx="29.6" cy="28.8" r="1.2" fill="#0D9488"/><circle cx="34.4" cy="28.8" r="1.2" fill="#0D9488"/>
+    <circle cx="29.6" cy="33.2" r="1.2" fill="#0D9488"/><circle cx="34.4" cy="33.2" r="1.2" fill="#0D9488"/>
+    </g>
     </svg>
   );
 }

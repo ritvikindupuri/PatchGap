@@ -36,7 +36,7 @@ export function AgentView({ ctx }: { ctx: Ctx }) {
       </form>
       <div className="flex flex-wrap gap-2">
         {PROMPTS.map((p) => <button key={p} disabled={!!busy} onClick={() => ask(p)}
-          className="rounded-full border border-line px-3 py-1.5 text-[12.5px] text-fg-2 hover:border-line-strong hover:bg-elevated">{p}</button>)}
+          className="rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] text-fg-2 hover:border-accent/40 hover:bg-accent-soft hover:text-accent-strong">{p}</button>)}
       </div>
       {busy === "agent" && <div className="flex items-center gap-2 text-muted"><Spinner /> Thinking…</div>}
       {reply && busy !== "agent" && (<>

@@ -25,16 +25,16 @@ CURSOR_SCRIPT = r"""
     const style = document.createElement('style');
     style.textContent = [
       '#dv-demo-cursor{position:fixed;left:0;top:0;width:22px;height:24px;pointer-events:none;z-index:2147483647;',
-      'transform:translate(-100px,-100px);filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));will-change:transform}',
+      'transform:translate(-100px,-100px);filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));will-change:transform}',
       '.dv-demo-ripple{position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:9999px;pointer-events:none;',
-      'z-index:2147483646;border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.12);',
+      'z-index:2147483646;border:2px solid rgba(53,87,232,.9);background:rgba(53,87,232,.15);',
       'animation:dvRipple .5s ease-out forwards}',
       '@keyframes dvRipple{from{transform:scale(.5);opacity:.95}to{transform:scale(3.4);opacity:0}}'
     ].join('');
     (document.head || document.documentElement).appendChild(style);
     const cur = document.createElement('div');
     cur.id = 'dv-demo-cursor';
-    cur.innerHTML = '<svg width="22" height="24" viewBox="0 0 22 24" xmlns="http://www.w3.org/2000/svg"><path d="M2 1.5 L2 19 L6.6 14.9 L9.6 21.6 L12.6 20.3 L9.6 13.7 L15.8 13.7 Z" fill="#ffffff" stroke="#0b0c0f" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    cur.innerHTML = '<svg width="22" height="24" viewBox="0 0 22 24" xmlns="http://www.w3.org/2000/svg"><path d="M2 1.5 L2 19 L6.6 14.9 L9.6 21.6 L12.6 20.3 L9.6 13.7 L15.8 13.7 Z" fill="#111827" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
     document.documentElement.appendChild(cur);
     window.addEventListener('mousemove', (e) => {
       cur.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
@@ -72,10 +72,14 @@ class Driver:
         box = locator.bounding_box()
         tx, ty = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         sx, sy = self.x, self.y
-        for i in range(1, steps + 1):
-            t = i / steps
+        dur = steps * 0.02
+        t0 = time.monotonic()
+        while True:
+            t = min(1.0, (time.monotonic() - t0) / dur)
             e = t * t * (3 - 2 * t)
             self.pg.mouse.move(sx + (tx - sx) * e, sy + (ty - sy) * e)
+            if t >= 1.0:
+                break
             self.pg.wait_for_timeout(14)
         self.x, self.y = tx, ty
         self.pause(0.25)
@@ -91,14 +95,14 @@ class Driver:
 
 
 TERM = r"""<!doctype html><html><head><meta charset="utf-8"><style>
-body{margin:0;background:#090a0d;color:#dbe0e8;font-family:'JetBrains Mono',monospace;height:100vh;display:flex;flex-direction:column}
-#h{font:600 24px Inter,sans-serif;color:#c3c7d1;padding:44px 64px 20px}
-#w{flex:1;margin:0 64px 56px;background:#101216;border:1px solid #282b32;border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
-#b{height:44px;border-bottom:1px solid #282b32;display:flex;align-items:center;padding:0 20px;gap:10px;color:#8b92a5;font-size:15px}
-#b i{width:12px;height:12px;border-radius:50%;background:#3a3f4a}
+body{margin:0;background:#f7f8fb;color:#1f2937;font-family:'JetBrains Mono',monospace;height:100vh;display:flex;flex-direction:column}
+#h{font:600 24px Inter,sans-serif;color:#111827;padding:44px 64px 20px}
+#w{flex:1;margin:0 64px 56px;background:#ffffff;border:1px solid #d9dee8;box-shadow:0 8px 24px rgba(17,24,39,.06);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+#b{height:44px;border-bottom:1px solid #e5e8ef;background:#f2f4f8;display:flex;align-items:center;padding:0 20px;gap:10px;color:#5b6475;font-size:15px}
+#b i{width:12px;height:12px;border-radius:50%;background:#cfd5e1}
 #t{flex:1;padding:24px 28px;font-size:18px;line-height:1.5;white-space:pre-wrap;overflow:hidden}
-.c{color:#34d399;font-weight:700}.g{color:#6ee7b7}.r{color:#fca5a5}.u{color:#93c5fd}
-#k{display:inline-block;width:10px;height:20px;background:#dbe0e8;vertical-align:middle;animation:bl 1s steps(1) infinite}
+.c{color:#0f766e;font-weight:700}.g{color:#0f766e}.r{color:#b91c1c}.u{color:#2b47d9}
+#k{display:inline-block;width:10px;height:20px;background:#3557e8;vertical-align:middle;animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
 </style></head><body><div id="h"></div><div id="w"><div id="b"><i></i><i></i><i></i><span style="margin-left:12px">patchgap — terminal</span></div><div id="t"></div></div>
 <script>
@@ -154,7 +158,11 @@ def main():
             pg.goto(BASE + "#gaps", wait_until="networkidle")
             pg.evaluate(CURSOR_SCRIPT)
             d = Driver(pg)
-            d.pause(1.8)
+            d.pause(1.5)
+            charts = pg.get_by_test_id("gap-charts")
+            d.glide_to(charts.get_by_text("Detection coverage")); d.pause(1.2)
+            d.glide_to(charts.get_by_text("Gaps by priority")); d.pause(1.0)
+            d.glide_to(charts.get_by_text("Upcoming deadlines")); d.pause(1.2)
             d.click(pg.get_by_role("button", name="Validate", exact=True)); d.pause(1.6)
             d.click(pg.get_by_role("button", name="Replay logs")); d.pause(1.6)
             d.click(pg.locator('tr[data-cve="CVE-2021-44228"]')); d.pause(1.8)
@@ -171,7 +179,10 @@ def main():
             d.click(pg.get_by_role("button", name="All gaps")); d.pause(0.6)
             d.click(pg.get_by_role("button", name="Run rescan")); d.pause(1.6)
             d.click(pg.get_by_role("button", name="Closed (4)")); d.pause(1.8)
-            d.click(pg.locator("aside nav button", has_text="Findings")); d.pause(1.0)
+            d.click(pg.locator("aside nav button", has_text="Findings")); d.pause(1.6)
+            snyk_bar = pg.locator("main button[aria-pressed]", has_text="Snyk")
+            d.click(snyk_bar); d.pause(1.4)
+            d.click(snyk_bar); d.pause(0.8)
             d.click(pg.locator("tbody tr").first); d.pause(1.8)
             d.click(pg.locator("aside nav button", has_text="Integrations")); d.pause(2.0)
             d.click(pg.get_by_role("button", name="Benchmark", exact=True)); d.pause(0.6)

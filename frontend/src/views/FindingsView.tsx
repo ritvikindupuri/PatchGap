@@ -4,7 +4,16 @@ import { Page, type Ctx } from "../App";
 import { scannerLabel } from "../api";
 import { Badge, Button, Card, cx, Empty, KV, Segmented } from "../components/ui";
 
-const SEV: Record<string, "bad" | "warn" | "neutral"> = { critical: "bad", high: "warn" };
+import { FindingCharts, SEVERITY } from "../components/Charts";
+
+function Severity({ s }: { s: string }) {
+  const color = SEVERITY.find((x) => x.key === s)?.color ?? "#94a3b8";
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12.5px] text-fg-2 capitalize">
+      <span className="h-2 w-2 rounded-full" style={{ background: color }} />{s}
+    </span>
+  );
+}
 
 export function FindingsView({ ctx }: { ctx: Ctx }) {
   const { state } = ctx;
@@ -20,6 +29,7 @@ export function FindingsView({ ctx }: { ctx: Ctx }) {
 
   return (
     <Page title="Findings" subtitle={`${state.summary.findings} unique findings merged from ${state.summary.raw_findings} scanner reports.`}>
+      <FindingCharts findings={state.findings} scanners={state.summary.scanners} scanner={scanner} onScanner={setScanner} />
       <div className="flex items-center gap-3">
         <label className="flex h-8 flex-1 items-center gap-2 rounded-md border border-line bg-surface px-3">
           <Search size={14} className="text-muted" />
@@ -47,7 +57,7 @@ export function FindingsView({ ctx }: { ctx: Ctx }) {
                         <div className="flex items-center gap-2"><span className="mono text-[12.5px]">{f.vuln_id}</span>{f.intel.kev && <Badge tone="bad">KEV</Badge>}</div>
                         <div className="mt-0.5 truncate text-[12px] text-muted">{f.package ? `${f.package.split(":").pop()} ${f.version}` : f.title}</div>
                       </td>
-                      <td><Badge tone={SEV[f.severity] ?? "neutral"} mono={false}>{f.severity}</Badge></td>
+                      <td><Severity s={f.severity} /></td>
                       <td className="text-fg-2">{f.asset}</td>
                       <td className="mono text-[12px] text-fg-2">{f.intel.epss == null ? "—" : f.intel.epss.toFixed(2)}</td>
                       <td><div className="flex flex-wrap gap-1">{f.scanners.map((s) => <Badge key={s} mono={false}>{scannerLabel(s)}</Badge>)}</div></td>

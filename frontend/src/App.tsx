@@ -27,15 +27,15 @@ export type Ctx = {
 
 export function Page({ title, subtitle, actions, children }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-10 py-9">
-      <header className="mb-7 flex items-end justify-between gap-6">
+    <div className="mx-auto w-full max-w-[1180px] px-10 py-8">
+      <header className="mb-6 flex items-end justify-between gap-6">
         <div className="min-w-0">
           <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
           {subtitle && <p className="mt-1.5 text-[13.5px] text-muted">{subtitle}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </header>
-      <div className="space-y-6">{children}</div>
+      <div className="space-y-5">{children}</div>
     </div>
   );
 }
@@ -86,7 +86,7 @@ export default function App() {
           {NAV.map((n) => (
             <button key={n.id} onClick={() => go(n.id)}
               className={cx("flex h-9 w-full items-center gap-2.5 rounded-md px-3 text-[13px] transition-colors",
-                view === n.id ? "bg-elevated font-medium text-fg" : "text-muted hover:bg-elevated/60 hover:text-fg-2")}>
+                view === n.id ? "bg-accent-soft font-medium text-accent-strong" : "text-muted hover:bg-elevated/60 hover:text-fg-2")}>
               <n.icon size={16} strokeWidth={1.75} />
               {n.label}
               {n.id === "gaps" && state && <span className="ml-auto text-[11.5px] text-muted num">{state.summary.gaps_open}</span>}
@@ -110,7 +110,7 @@ export default function App() {
         })()}
       </main>
       {toast && (
-        <div role="status" className={cx("fixed right-6 bottom-6 rounded-md border bg-elevated px-4 py-2.5 text-[13px] shadow-lg",
+        <div role="status" className={cx("fixed right-6 bottom-6 rounded-md border bg-surface px-4 py-2.5 text-[13px] shadow-lg",
           toast.bad ? "border-bad/40 text-bad" : "border-line-strong text-fg")}>{toast.text}</div>
       )}
     </div>
