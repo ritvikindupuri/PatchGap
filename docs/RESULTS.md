@@ -2,6 +2,8 @@
 
 Measured on December 27, 2026 on a Linux x86_64 machine (8 vCPUs) with Python 3.13.5.
 
+The figures below are unedited screenshots of the PatchGap dashboard loaded with the workspaces behind these results.
+
 ## Test suite
 
 `PATCHGAP_LIVE_TRIVY=1 pytest -v`: **89 / 89 passed** in 9.50 s.
@@ -125,6 +127,9 @@ The suite covers scanner parsing and format detection, Snyk command construction
 | Gemini Helium (`gemini-helium`, default) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
 | OpenAI assistant (optional) | Mocked | Covered by a mocked tool-loop test |
 
+<p align="center"><img src="assets/results/integrations.png" alt="Integrations view" width="90%"></p>
+<p align="center"><b>Figure 1: Integrations view of the real-world validation workspace, with all six scanners ready and the refreshed CISA KEV 2026.12.23 and EPSS 2026-12-27 feeds</b></p>
+
 ### Live Gemini assistant
 
 `gemini-helium` is the default because it is the strongest generally available Gemini model on the free API tier; `gemini-4-carbon` and `gemini-4-neon` require a paid tier. During testing `gemini-helium` was overloaded and its free-tier daily request quota ran out, so the complete live runs and `docs/demo.mp4` used the fallback model `gemini-3.5-flash-lite`.
@@ -192,6 +197,9 @@ Scanners      checkov 24, gitleaks 1, grype 120, osv-scanner 11, trivy 125
 Patch gaps    0 open: 0 covered, 0 uncovered; 0 closed
 Rules         0/0 validated, 0 compensating controls
 ```
+
+<p align="center"><img src="assets/results/live-scanner-run.png" alt="Live scanner run findings" width="90%"></p>
+<p align="center"><b>Figure 2: Live scanner run workspace with 260 unique findings from 281 reports, filtered to the app2 asset where Grype, OSV-Scanner and Trivy agree</b></p>
 
 ### Live rescan
 
@@ -285,6 +293,13 @@ Snyk ran through the CLI's `snyk auth` login. Nothing was monitored or imported 
 
 The CVE total counts each target and CVE pair, so the same CVE on two targets counts twice. There were 3,014 distinct CVEs.
 
+Across all eight targets the scanners reported 3,651 (Trivy), 1,154 (Grype), 1,140 (OSV-Scanner), 372 (Snyk), 160 (Checkov) and 75 (Gitleaks) findings.
+
+<p align="center"><img src="assets/results/realworld-findings.png" alt="Real-world findings overview" width="90%"></p>
+<p align="center"><b>Figure 3: Real-world validation workspace with 4,061 unique findings across all eight targets, by severity and scanner</b></p>
+
+The dashboard counts 6,641 scanner reports, while the table above counts 6,552. The dashboard counts every source entry, and one scanner can list the same issue more than once, for example in two package locations or under two advisory IDs. Those 89 extra entries are folded into the 6,552 per-scanner findings in the table. The severity chart covers all 4,061 findings, including misconfigurations and secrets: 113 critical, 887 high, 2,420 medium, 608 low and 33 unknown.
+
 - **DVWA image:** 2,329 of the Trivy-only CVEs come from the `linux-libc-dev` kernel headers package, which Grype and OSV-Scanner do not report. Grype alone reported 15 CVEs in the PHP binaries.
 - **Juice Shop source:** OSV-Scanner alone reported 25 findings, 14 of them in dev-only dependencies. Snyk alone reported 25.
 - **Juice Shop image:** Snyk alone reported 48 findings, mostly from the frontend `package.json`, including the KEV-listed Vite CVE below.
@@ -292,6 +307,9 @@ The CVE total counts each target and CVE pair, so the same CVE on two targets co
 - **GoVWA source:** Trivy alone reported 5 `golang.org/x/text` CVEs.
 - **DVWA source:** No dependency CVEs. DVWA's intentional weaknesses are in its own code, which dependency scanners do not assess.
 - **FathomK8 source:** The 4 CVEs were reported only by OSV-Scanner and sit in dev dependencies. No secrets were found.
+
+<p align="center"><img src="assets/results/realworld-overlap.png" alt="Scanner overlap on Juice Shop source" width="90%"></p>
+<p align="center"><b>Figure 4: Juice Shop source findings filtered to Snyk, with CVE-2026-140097 expanded to show the four scanner IDs merged into one finding</b></p>
 
 ### Enrichment and detection coverage
 
@@ -328,6 +346,14 @@ Gaps were opened under four scenarios. Assets used the default medium criticalit
 | Internet-facing, `--include-patchable` | 74 | 0 | 13 (17.6%) | 61 | 13 / 13 |
 
 Opening the 74 gaps took 0.2 s. Exporting that workspace succeeded and its audit chain verified. The validated rules are generic class patterns checked against synthetic events, so they are a starting point rather than confirmed detection of these specific CVEs.
+
+<p align="center"><img src="assets/results/realworld-gaps.png" alt="Internet-facing patch gaps" width="90%"></p>
+<p align="center"><b>Figure 5: Internet-facing scenario with 40 open gaps, 5 covered and 35 without detection (12.5% covered, shown rounded to 13%)</b></p>
+
+<p align="center"><img src="assets/results/realworld-covered-gap.png" alt="Covered real-world gap" width="90%"></p>
+<p align="center"><b>Figure 6: CVE-2020-15778 on the DVWA image, covered by a generic class rule for CWE-78 that passed validation</b></p>
+
+A single rule's validation uses that template's own test events, so the counts in Figure 6 are smaller than the expanded benchmark corpus below.
 
 ### Fixes made during this run
 
@@ -394,3 +420,9 @@ Attack-like events are the synthetic examples written for each template plus cas
 | Compensating controls | 38 |
 | Suspicious historical events | 7 |
 | Gaps closed by the sample rescan | 4 |
+
+<p align="center"><img src="assets/results/sample-gaps.png" alt="Sample workspace patch gaps" width="90%"></p>
+<p align="center"><b>Figure 7: Sample workspace with 17 open gaps, 13 covered, 4 without detection, 15 of 15 rules validated and 7 suspicious events</b></p>
+
+<p align="center"><img src="assets/results/sample-validated-rule.png" alt="Validated CVE-specific rules" width="90%"></p>
+<p align="center"><b>Figure 8: CVE-2021-44228 in the sample workspace, with CVE-specific coverage and two validated rules</b></p>
