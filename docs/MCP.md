@@ -2,6 +2,8 @@
 
 PatchGap includes a local Model Context Protocol (MCP) server, so an AI assistant such as Claude Desktop, Cursor or VS Code can query your scans, findings and patch gaps. The client starts the server as a child process and talks to it over stdin and stdout. The server does not open a network port.
 
+A short recording of an assistant querying the sample workspace over MCP is in [mcp-demo.mp4](mcp-demo.mp4). It was made with a small MCP client written for the recording and Gemini (`gemini-3.5-flash-lite`); that client is not part of PatchGap.
+
 ## Windows setup
 
 You need Python 3.10 or newer and Git.

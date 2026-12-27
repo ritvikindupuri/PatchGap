@@ -210,9 +210,9 @@ class PatchGapTools:
                 "severity": sev, "intel": self._intel_meta(), "audit_ok": ws.verify_audit(),
                 "recent_scans": [{k: s.get(k) for k in ("scanner", "asset", "origin", "count", "time")} for s in ws.scans[-10:]]}
 
-    def list_findings(self, query: str = "", severity: Literal["", "critical", "high", "medium", "low", "unknown"] = "",
+    def list_findings(self, query: str = "", severity: Literal["critical", "high", "medium", "low", "unknown"] | None = None,
                       scanner: str = "", asset: str = "",
-                      kind: Literal["", "vulnerability", "code", "misconfig", "secret"] = "",
+                      kind: Literal["vulnerability", "code", "misconfig", "secret"] | None = None,
                       kev_only: bool = False, min_epss: float = 0.0, min_scanners: int = 1,
                       limit: int = 25, offset: int = 0) -> dict[str, Any]:
         """List, search and filter merged findings, highest risk first. Results are paginated (max 100 per page)."""
@@ -262,8 +262,8 @@ class PatchGapTools:
                 "note": UNTRUSTED}
 
     def list_gaps(self, status: Literal["active", "all", "open", "covered", "uncovered", "closed"] = "active",
-                  coverage: Literal["", "cve-specific", "class-generic", "llm-draft", "none"] = "",
-                  asset: str = "", tier: Literal["", "P1", "P2", "P3", "P4"] = "",
+                  coverage: Literal["cve-specific", "class-generic", "llm-draft", "none"] | None = None,
+                  asset: str = "", tier: Literal["P1", "P2", "P3", "P4"] | None = None,
                   limit: int = 25, offset: int = 0) -> dict[str, Any]:
         """List patch gaps, most urgent first. By default only gaps that are not closed are returned."""
         ws = self._sync()
@@ -293,7 +293,7 @@ class PatchGapTools:
                 "hits": [{"time": h.get("time"), "source_ip": h.get("source_ip"), "title": h.get("title")} for h in g["hits"][:20]],
                 "hit_count": len(g["hits"]), "note": UNTRUSTED}
 
-    def list_rules(self, gap: str = "", status: Literal["", "draft", "validated", "failed", "retired"] = "",
+    def list_rules(self, gap: str = "", status: Literal["draft", "validated", "failed", "retired"] | None = None,
                    limit: int = 25, offset: int = 0) -> dict[str, Any]:
         """List detection rules across patch gaps, optionally for one gap (G- ID or CVE) or status."""
         ws = self._sync()
