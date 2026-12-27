@@ -53,7 +53,7 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
   Serious CVEs with no available fix or a recorded patch blocker become patch gaps with a priority tier, an owner, a deadline and a status. Internet-facing known-exploited vulnerabilities get the shortest deadlines.
 
 * **Detection Rules for Existing Tools:**
-  Curated templates cover 21 well-known CVEs, and generic templates cover common vulnerability classes such as path traversal, SQL injection, command injection and SSRF. Rules are produced as Sigma, Microsoft Sentinel KQL and Splunk SPL, and as Falco rules for process and network events. When a CVE has no dependable detection, PatchGap says so instead of inventing one.
+  Curated templates cover 48 well-known and widely exploited CVEs, and generic templates cover vulnerability classes that can be observed in logs, including path traversal, SQL injection, command injection, SSRF, XSS, XXE, prototype pollution, CRLF injection, eval injection, LDAP injection and server-side template injection. Rules are produced as Sigma, Microsoft Sentinel KQL and Splunk SPL, and as Falco rules for process and network events. When a CVE has no dependable detection, PatchGap says so instead of inventing one.
 
 * **Compensating Controls:**
   Each gap comes with suggested temporary protections: ModSecurity-style WAF rules, Kubernetes network policies, Kyverno admission policies and configuration workarounds, which an operator can review and accept.
@@ -71,7 +71,7 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
   PatchGap exports a report, the validated rule files and the control manifests, and prepares owner tickets for Jira or GitHub Issues. Every change is recorded in a SHA-256 hash-chained audit trail.
 
 * **Built-In AI Assistant:**
-  A tool-using assistant answers questions about gaps, findings, rules and replay results, and can propose a detection draft that must pass the same validation. It uses Google Gemini (`gemini-helium`) when a key is set, can optionally use OpenAI, and falls back to a deterministic offline mode. It only advises and drafts and never deploys anything.
+  A tool-using assistant answers questions about gaps, findings, rules and replay results, and can propose a detection draft that must pass the same validation. It uses Google Gemini (`gemini-3.5-flash-lite`) when a key is set, can optionally use OpenAI, and falls back to a deterministic offline mode. It only advises and drafts and never deploys anything.
 
 * **Local Dashboard:**
   `patchgap ui` serves a dashboard for working through patch gaps, reviewing findings and scanner sources, managing integrations and talking to the assistant. Charts show detection coverage, gaps by priority, upcoming deadlines, and findings by severity and scanner.
@@ -108,8 +108,8 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
 | Ticketing | Jira CSV import, GitHub Issues API | Handoff to gap owners |
 | Web dashboard (server) | Python `http.server.ThreadingHTTPServer` | Serves the compiled dashboard and JSON API on `127.0.0.1:8470` |
 | Web dashboard (frontend) | React 19 + TypeScript + Tailwind CSS 4 + `lucide-react` (Vite) | Patch gaps, Findings, Integrations and Assistant views |
-| AI assistant | Google Gemini API (`gemini-helium` default), optional OpenAI Chat Completions API | Tool-using analyst with an offline deterministic fallback |
-| Testing | `pytest` | 89 automated tests |
+| AI assistant | Google Gemini API (`gemini-3.5-flash-lite` default), optional OpenAI Chat Completions API | Tool-using analyst with an offline deterministic fallback |
+| Testing | `pytest` | 115 automated tests |
 
 ---
 
@@ -179,8 +179,8 @@ $env:GEMINI_API_KEY = "your-gemini-key"
 ```
 
 **Optional overrides:**
-- `PATCHGAP_MODEL`: model name (default `gemini-helium`). Keys on a paid Gemini tier can use `gemini-4-neon` or `gemini-4-carbon`.
-- `PATCHGAP_FALLBACK_MODEL`: Gemini model used when the primary model is overloaded (default `gemini-3.5-flash-lite`; set `none` to disable).
+- `PATCHGAP_MODEL`: model name (default `gemini-3.5-flash-lite`). Keys on a paid Gemini tier can use `gemini-4-neon` or `gemini-4-carbon`.
+- `PATCHGAP_FALLBACK_MODEL`: Gemini model used when the primary model is overloaded (default `gemini-3.5-flash-lite`; unused when it matches the primary model; set `none` to disable).
 - `PATCHGAP_THINKING`: Gemini thinking level (default `low`).
 - `PATCHGAP_PROVIDER=openai`: use OpenAI instead, with `OPENAI_API_KEY` (default model `gpt-4o-mini`).
 - `PATCHGAP_API_BASE`: override the API endpoint of the selected provider.
@@ -281,18 +281,18 @@ Full per-template results, live scanner output and the test list are in [`docs/R
 
 | Metric | Result |
 |--------|--------|
-| Automated test suite (`pytest`) | **89 / 89 passed** |
-| Detection templates validated | **24 / 24** |
-| Detection rate on synthetic attack-like events | **100.0%** (166 / 166) |
-| False positives on synthetic benign events | **0 / 12,964** |
-| Rule build, conversion and validation (p50 / p95) | **5.37 ms / 8.28 ms** |
-| Full sample pipeline | **105.6 ms** |
-| Replay throughput | **499,240 rule evaluations/s** |
+| Automated test suite (`pytest`) | **115 / 115 passed** |
+| Detection templates validated | **50 / 50** |
+| Detection rate on synthetic attack-like events | **100.0%** (358 / 358) |
+| False positives on synthetic benign events | **0 / 27,006** |
+| Rule build, conversion and validation (p50 / p95) | **8.44 ms / 12.22 ms** |
+| Full sample pipeline | **176.2 ms** |
+| Replay throughput | **223,832 rule evaluations/s** |
 | Audit trail | **SHA-256 chain verified** (69 entries) |
 | Live scanner integrations | Snyk, Trivy, Grype, OSV-Scanner, Gitleaks and Checkov verified live |
 | Snyk integration | Live `snyk test` through the Snyk CLI login returned 44 findings on a sample project |
-| Real-world scan validation | 8 real targets (Juice Shop, DVWA, GoVWA, nginx, Python, FathomK8) merged 6,552 reports into 4,061 findings. 98 of 3,571 CVEs (2.7%) got class-based detection coverage and none had a CVE-specific template |
-| Gemini assistant | Verified live in the CLI and dashboard with `gemini-3.5-flash-lite`; the default `gemini-helium` made tool calls but did not finish a full answer during testing |
+| Real-world scan validation | 8 real targets (Juice Shop, DVWA, GoVWA, nginx, Python, FathomK8) merged 6,552 reports into 4,061 findings. 159 of 3,571 CVEs (4.5%) got detection coverage, including CVE-specific coverage for the Vite KEV entry |
+| Gemini assistant | Default model `gemini-3.5-flash-lite` verified live in the CLI and dashboard |
 
 The benchmark events are synthetic and were written alongside the templates, so they confirm the rules behave as designed rather than measuring accuracy on production traffic.
 
@@ -301,7 +301,7 @@ The benchmark events are synthetic and were written alongside the templates, so 
 ## Known Limits
 
 * **Snyk coverage:** `snyk test` and `snyk container test` were verified live. Snyk Code was not enabled on the free Snyk organization used for testing, and the REST API path was tested with sample output and a stubbed service. The REST API path needs `SNYK_TOKEN`.
-* **Limited curated coverage:** CVE-specific templates exist for 21 CVEs. Other CVEs get a lower-confidence class template or no detection at all. On eight real-world targets, 97.3% of CVEs had no detection coverage, including both CISA KEV entries found.
+* **Limited curated coverage:** CVE-specific templates exist for 48 CVEs. Other CVEs get a lower-confidence class template or no detection at all. On eight real-world targets, 95.5% of CVEs still had no detection coverage. The Vite KEV entry is covered; the OpenSSH KEV entry is not, because its dependable signature is a correlated sshd authentication sequence that the current single-event rules cannot observe. Most remaining uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE.
 * **Deduplication limits:** Misconfigurations and secrets reported by different scanners under different rule IDs stay separate, as do non-CVE advisories that share no GHSA alias. Scanners also disagree on what to report, such as kernel headers or dev dependencies.
 * **Synthetic validation:** Passing validation shows a rule matches its test events. Rules should still be tuned against real traffic before deployment.
 * **Log schema:** Replay expects JSON events using Sigma field names. Sentinel output for web logs targets a custom `PatchGapWeb_CL` table, and Splunk output assumes the sourcetypes named in each query. Queries were generated by pySigma but not run inside Splunk or Sentinel.

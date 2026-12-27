@@ -1,15 +1,15 @@
 # PatchGap Results Report
 
-This report documents how PatchGap was tested and what the results show. All measurements were taken on December 27, 2026 on a Linux x86_64 machine with 8 vCPUs and Python 3.13.5. The screenshots are unedited captures of the PatchGap dashboard loaded with the workspaces behind these results.
+This report documents how PatchGap was tested and what the results show. Scanner integration measurements were taken on December 27, 2026 on a Linux x86_64 machine with 8 vCPUs and Python 3.13.5. Detection coverage, the test suite and the benchmark were remesured the same day on a Linux x86_64 machine with 4 vCPUs and Python 3.12.3 after the coverage and Gemini-default changes. The screenshots are unedited captures of the PatchGap dashboard loaded with the workspaces behind these results.
 
 ## Executive summary
 
 - **Scanner merging works on real software.** Eight real targets produced 6,552 scanner findings, which PatchGap merged into 4,061 unique findings. 1,120 of those were confirmed by more than one scanner.
-- **Detection coverage on real software is low.** None of the 3,571 CVEs found had a CVE-specific detection template. 98 (2.7%) received a generic class-based rule, and the remaining 97.3% had no detection coverage.
-- **Prioritization narrows the list sharply.** With the default internal-asset settings, only 1 patch gap was opened. Treating every target as internet-facing raised that to 40, of which 5 were covered.
-- **The built-in rules behave as designed on synthetic data.** All 24 detection templates passed the benchmark, catching 166 of 166 synthetic attack-like events with 0 false positives across 12,964 benign checks. This is a correctness check, not a measure of real-world accuracy.
+- **Detection coverage on real software is still low, but higher than before.** 159 of 3,571 CVEs (4.5%) received detection coverage, up from 98 (2.7%). Two of those were CVE-specific rules for the Vite KEV entry. The remaining 95.5% had no detection coverage.
+- **Prioritization narrows the list sharply.** With the default internal-asset settings, only 1 patch gap was opened. Treating every target as internet-facing raised that to 40, of which 10 were covered.
+- **The built-in rules behave as designed on synthetic data.** All 50 detection templates passed the benchmark, catching 358 of 358 synthetic attack-like events with 0 false positives across 27,006 benign checks. This is a correctness check, not a measure of real-world accuracy.
 - **The main integrations were exercised live.** Trivy, Grype, OSV-Scanner, Gitleaks, Checkov and Snyk (dependency and container scans) all ran against real inputs.
-- **The automated test suite passes.** 89 of 89 tests passed.
+- **The automated test suite passes.** 115 of 115 tests passed.
 
 ## Contents
 
@@ -185,24 +185,24 @@ Every CVE was checked against CISA KEV and EPSS, and then against PatchGap's det
 
 | Target | CVEs | CISA KEV | CVE-specific | Class-based | No coverage |
 |---|---:|---:|---:|---:|---:|
-| Juice Shop source | 176 | 1 | 0 | 32 | 144 |
-| Juice Shop image | 209 | 1 | 0 | 25 | 184 |
+| Juice Shop source | 176 | 1 | 1 | 57 | 118 |
+| Juice Shop image | 209 | 1 | 1 | 49 | 159 |
 | DVWA source | 0 | 0 | 0 | 0 | 0 |
-| DVWA image | 2,771 | 1 | 0 | 19 | 2,752 |
+| DVWA image | 2,771 | 1 | 0 | 24 | 2,747 |
 | GoVWA source | 10 | 0 | 0 | 1 | 9 |
-| nginx image | 271 | 0 | 0 | 8 | 263 |
-| Python image | 130 | 0 | 0 | 11 | 119 |
-| FathomK8 source | 4 | 0 | 0 | 2 | 2 |
-| **Total** | **3,571** | **3** | **0** | **98 (2.7%)** | **3,473 (97.3%)** |
+| nginx image | 271 | 0 | 0 | 10 | 261 |
+| Python image | 130 | 0 | 0 | 12 | 118 |
+| FathomK8 source | 4 | 0 | 0 | 4 | 0 |
+| **Total** | **3,571** | **3** | **2** | **157 (4.4%)** | **3,412 (95.5%)** |
 
-Coverage is low. None of the 21 CVEs with curated templates appeared in these targets. Excluding the DVWA image's kernel header CVEs raises class-based coverage to 98 of 1,242 (7.9%), which is still a small share. Most uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE recorded at all (2,228 on the DVWA image).
+Coverage rose from 98 of 3,571 CVEs (2.7%) to 159 of 3,571 (4.5%): 2 CVE-specific and 157 class-based. Excluding the DVWA image's kernel header CVEs, coverage is 159 of 1,242 (12.8%), up from 98 of 1,242 (7.9%). Most remaining uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE recorded at all (2,228 on the DVWA image).
 
-Two distinct KEV entries were found, and neither has detection coverage:
+Two distinct KEV entries were found:
 
-- **CVE-2026-140097** in Vite 8.3.0 (EPSS 0.59, CWE-116) on both Juice Shop targets.
-- **CVE-2026-123158** in OpenSSH (EPSS 0.92, CWE-394) on the DVWA image, with no fixed version reported.
+- **CVE-2026-140097** in Vite 8.3.0 (EPSS 0.59, CWE-116) on both Juice Shop targets. This now has a CVE-specific template that looks for injection characters in the `__vite-browser-external:` and `__vite-optional-peer-dep:` virtual-module URLs.
+- **CVE-2026-123158** in OpenSSH (EPSS 0.92, CWE-394) on the DVWA image, with no fixed version reported. PatchGap still reports no detection: the dependable signature is a correlated sshd authentication sequence for a passwordless account, which the current single-event web, process and network rules cannot observe.
 
-The practical takeaway is that PatchGap's current detection library covers only a narrow set of well-known vulnerabilities and weakness types. A team should treat its detection output as a supplement for those cases, and rely on patching or other controls for the rest.
+The practical takeaway is that PatchGap's detection library still covers only a minority of a real vulnerability backlog. A team should treat its detection output as a supplement for the cases it can observe, and rely on patching or other controls for the rest.
 
 ### Patch gaps
 
@@ -211,18 +211,18 @@ PatchGap opens a patch gap only for vulnerabilities it rates as serious. By defa
 | Scenario | Gaps opened | CVE-specific | Class-based | No coverage | Rules validated |
 |---|---:|---:|---:|---:|---:|
 | Internal, default | 1 | 0 | 0 | 1 | 0 / 0 |
-| Internal, `--include-patchable` | 3 | 0 | 0 | 3 | 0 / 0 |
-| Internet-facing, default | 40 | 0 | 5 (12.5%) | 35 | 5 / 5 |
-| Internet-facing, `--include-patchable` | 74 | 0 | 13 (17.6%) | 61 | 13 / 13 |
+| Internal, `--include-patchable` | 3 | 2 | 0 | 1 | 2 / 2 |
+| Internet-facing, default | 40 | 0 | 10 (25.0%) | 30 | 10 / 10 |
+| Internet-facing, `--include-patchable` | 74 | 2 | 22 | 50 | 24 / 24 |
 
-Prioritization reduced thousands of findings to between 1 and 74 gaps, depending on how exposed the assets are assumed to be. That makes accurate asset inventory important, because marking an asset as internet-facing changes what gets tracked. Coverage among the gaps remains low, and every covered gap relies on a generic class-based rule.
+Prioritization reduced thousands of findings to between 1 and 74 gaps, depending on how exposed the assets are assumed to be. That makes accurate asset inventory important, because marking an asset as internet-facing changes what gets tracked. Coverage among the gaps remains limited. Most covered gaps still rely on a generic class-based rule; the two CVE-specific covered gaps are the Vite KEV findings.
 
-Opening the 74 gaps took 0.2 s. Exporting that workspace succeeded and its audit chain verified.
+Opening the 74 gaps took 0.4 s. Exporting that workspace succeeded and its audit chain verified.
 
 <p align="center"><img src="assets/results/realworld-gaps.png" alt="Patch gaps in the internet-facing scenario" width="90%"></p>
 <p align="center"><b>Figure 3: Patch gaps in the internet-facing scenario</b></p>
 
-The Patch gaps view shows the internet-facing default scenario: 40 open gaps, 5 covered and 35 with no detection, with 5 of 5 rules validated. The coverage chart rounds 12.5% up to 13%. The only P1 gap is the KEV-listed OpenSSH vulnerability on the DVWA image, which has no detection. The "Across 8 assets" label counts every asset in the workspace, including those with no gaps.
+The Patch gaps view is from the original validation run: 40 open gaps, 5 covered and 35 with no detection, with 5 of 5 rules validated. After the coverage changes the same scenario has 10 covered gaps (25.0%). The only P1 gap is the KEV-listed OpenSSH vulnerability on the DVWA image, which still has no detection. The "Across 8 assets" label counts every asset in the workspace, including those with no gaps.
 
 <p align="center"><img src="assets/results/realworld-covered-gap.png" alt="A gap with class-based coverage" width="90%"></p>
 <p align="center"><b>Figure 4: A gap with class-based coverage</b></p>
@@ -238,25 +238,38 @@ Real scanner output exposed several issues that the small fixtures had not. Each
 - Advisories without a CVE merge on a shared GHSA alias.
 - OSV-Scanner gained an `archive` mode for scanning a saved image tarball without a Docker daemon.
 
+### Detection coverage improvements
+
+A later pass added 19 CVE-specific templates for widely exploited KEV CVEs with publicly documented request indicators, including CVE-2026-140097, and 7 class templates for XSS, XXE, prototype pollution, CRLF injection, eval injection, LDAP injection and server-side template injection. CVE-2026-123158 remains explicitly uncovered. All 50 templates passed the existing validation.
+
+| Measure | Before | After |
+|---|---|---|
+| Templates | 24 | 50 |
+| CVE-specific CVEs | 21 | 48 |
+| Real-world CVEs with any detection | 98 / 3,571 (2.7%) | 159 / 3,571 (4.5%) |
+| Real-world KEV target/CVE pairs covered | 0 / 3 | 2 / 3 |
+| Internet-facing gaps covered | 5 / 40 (12.5%) | 10 / 40 (25.0%) |
+| Internet-facing `--include-patchable` gaps covered | 13 / 74 (17.6%) | 24 / 74 (32.4%) |
+
 ## Detection benchmark
 
 The benchmark checks that every built-in detection template can be built, converted to its output formats and matched correctly against test events. It also measures how fast the pipeline runs. It was run with `patchgap bench --runs 5`.
 
 | Metric | Result |
 |---|---|
-| Templates validated | 24 / 24 |
-| Detection rate | 100.0% (166 / 166) |
-| False positives | 0 / 12,964 |
-| Rule build, conversion and validation | p50 5.37 ms, p95 8.28 ms |
-| Full sample pipeline (import, merge, open gaps, validate) | 105.6 ms median |
-| Replay | 1,807 events in 8 ms median (499,240 rule evaluations/s) |
+| Templates validated | 50 / 50 |
+| Detection rate | 100.0% (358 / 358) |
+| False positives | 0 / 27,006 |
+| Rule build, conversion and validation | p50 8.44 ms, p95 12.22 ms |
+| Full sample pipeline (import, merge, open gaps, validate) | 176.2 ms median |
+| Replay | 1,807 events in 17.8 ms median (223,832 rule evaluations/s) |
 | Audit chain | Verified, 69 entries |
 
 These results show that the templates and the rule engine work as intended and that the pipeline is fast on the sample data. They do not show how accurate the rules would be in production. The attack-like events are synthetic examples written for each template, plus case and context variations. The benign events are each template's look-alikes, a shared corpus of ordinary traffic and 500 generated events. Because these events were authored alongside the templates, rules should be tuned against real traffic before deployment.
 
 ### Per-template results
 
-The 24 templates consist of 19 CVE-specific templates covering 21 CVEs and 5 class-based templates. The table lists each template's log source, results and output formats.
+The 50 templates consist of 38 CVE-specific templates covering 48 CVEs and 12 class-based templates. The table lists each template's log source, results and output formats.
 
 | Template | CVEs | Log source | Detected | False positives | Formats |
 |---|---|---|---|---|---|
@@ -279,11 +292,37 @@ The 24 templates consist of 19 CVE-specific templates covering 21 CVEs and 5 cla
 | activemq-shell | CVE-2023-46604 | process_creation | 4/4 | 0/540 | sigma, kql, spl, falco |
 | pwnkit | CVE-2021-4034 | process_creation | 4/4 | 0/539 | sigma, kql, spl, falco |
 | xz-backdoor | CVE-2024-3094 | process_creation | 2/2 | 0/540 | sigma, kql, spl, falco |
+| vite-virtual-module | CVE-2026-140097 | webserver | 9/9 | 0/541 | sigma, kql, spl |
+| toolshell | CVE-2025-53770, CVE-2025-53771, CVE-2025-49704, CVE-2025-49706 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| panos-globalprotect | CVE-2024-3400 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| cisco-iosxe-webui | CVE-2023-20198, CVE-2023-20273 | webserver | 6/6 | 0/541 | sigma, kql, spl |
+| citrix-adc-traversal | CVE-2019-19781 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| fortigate-sslvpn | CVE-2018-13379 | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| ivanti-path-bypass | CVE-2023-46805, CVE-2024-21887 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| screenconnect-setup | CVE-2024-1709 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| confluence-restore | CVE-2023-22518 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| confluence-text-inline | CVE-2023-22527 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| f5-bigip-icontrol | CVE-2022-1388 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| papercut-setup | CVE-2023-27350 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| proxyshell | CVE-2021-34473, CVE-2021-34523, CVE-2021-31207 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| teamcity-auth-bypass | CVE-2024-27198, CVE-2023-42793 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| sap-metadatauploader | CVE-2025-31324 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| fortios-auth-bypass | CVE-2022-40684 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| panos-auth-bypass | CVE-2024-0012 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| manageengine-logon | CVE-2021-40539 | webserver | 6/6 | 0/540 | sigma, kql, spl |
+| workspace-one-ssti | CVE-2022-22954 | webserver | 6/6 | 0/540 | sigma, kql, spl |
 | class-traversal | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
 | class-sqli | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
 | class-cmdi | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
 | class-ssrf | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
 | class-rce-child | CWE class | process_creation | 6/6 | 0/541 | sigma, kql, spl, falco |
+| class-xss | CWE class | webserver | 12/12 | 0/540 | sigma, kql, spl |
+| class-xxe | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-proto | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-crlf | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-eval | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-ldap | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
+| class-ssti | CWE class | webserver | 9/9 | 0/540 | sigma, kql, spl |
 
 Every template caught all of its attack-like events and raised no false positives. All templates convert to Sigma, Splunk SPL and Sentinel KQL. Falco output is available only for the 5 process and network templates, because Falco observes runtime activity rather than web server logs.
 
@@ -308,8 +347,8 @@ This section records which integrations were run against the real tool or servic
 | Falco | Validated with Falco 0.45.2 | All 5 generated Falco rules passed `falco -V` |
 | Jira | Export only | CSV import file |
 | GitHub Issues | Export and stubbed push | The push path was tested against a local stub server only |
-| Gemini assistant | Verified live | Full tool-calling answers in the CLI and dashboard with `gemini-3.5-flash-lite`. The demo video uses this model |
-| Gemini Helium (`gemini-helium`, default) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
+| Gemini assistant (`gemini-3.5-flash-lite`, default) | Verified live | Full tool-calling answers in the CLI and dashboard. The demo video uses this model |
+| Gemini Helium (`gemini-helium`) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
 | OpenAI assistant (optional) | Mocked | Covered by a mocked tool-loop test |
 
 The core scanners, threat intelligence feeds and rule conversion were verified live. Snyk Code, the Snyk REST API, GitHub issue pushing and the OpenAI assistant were not run against their live services, and the generated Splunk and Sentinel queries were not executed inside those platforms.
@@ -359,9 +398,9 @@ A rescan confirms that a patch gap closes once the vulnerability is fixed. A man
 
 ### Live Gemini assistant
 
-The built-in assistant was tested with Gemini. `gemini-helium` is the default because it is the strongest generally available Gemini model on the free API tier; `gemini-4-carbon` and `gemini-4-neon` require a paid tier. During testing `gemini-helium` was overloaded and its free-tier daily request quota ran out, so the complete live runs and `docs/demo.mp4` used the fallback model `gemini-3.5-flash-lite`.
+The built-in assistant was tested with Gemini. `gemini-3.5-flash-lite` is the default because it completed full tool-calling answers on the free API tier. `gemini-helium` remains available through `PATCHGAP_MODEL`; `gemini-4-carbon` and `gemini-4-neon` require a paid tier. During earlier testing `gemini-helium` was overloaded and its free-tier daily request quota ran out, so the complete live runs and `docs/demo.mp4` used `gemini-3.5-flash-lite`.
 
-In the CLI, the assistant looked up CVE-2021-44228 and reported that it was covered with 2 rules and 3 hits. In the dashboard, asked "Which patch gap should we handle first, and why?", it named G-75BF25 (CVE-2021-44228, P1) after calling `list_gaps` and `get_gap`. This shows the assistant answering from workspace data through its tools. The default model itself was only partially verified.
+In the CLI, the assistant looked up CVE-2021-44228 and reported that it was covered with 2 rules and 3 hits. In the dashboard, asked "Which patch gap should we handle first, and why?", it named G-75BF25 (CVE-2021-44228, P1) after calling `list_gaps` and `get_gap`. This shows the assistant answering from workspace data through its tools.
 
 ## Sample workspace
 
@@ -396,9 +435,9 @@ CVE-2021-44228 (Log4Shell) on the checkout-api asset has CVE-specific coverage w
 
 ## Conclusions and limitations
 
-PatchGap reliably ingests and merges output from six scanners on real projects, enriches the results with KEV and EPSS, and reduces a large backlog to a short list of tracked gaps. Its detection rules work as designed on synthetic test data, but the library is small, and on these real targets most vulnerabilities received no detection coverage.
+PatchGap reliably ingests and merges output from six scanners on real projects, enriches the results with KEV and EPSS, and reduces a large backlog to a short list of tracked gaps. Its detection rules work as designed on synthetic test data, but on these real targets most vulnerabilities still received no detection coverage.
 
-- **Low detection coverage:** CVE-specific templates exist for 21 CVEs, and none appeared in the real-world targets. Class-based rules covered 2.7% of the CVEs found, and neither KEV entry was covered.
+- **Low detection coverage:** CVE-specific templates exist for 48 CVEs. On the real-world targets, 4.5% of CVEs received detection coverage, including the Vite KEV entry. The OpenSSH KEV entry remains uncovered because its dependable signature needs correlated sshd authentication logs. Most remaining uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE.
 - **Synthetic validation:** Benchmark and rule validation results come from synthetic events written alongside the templates. They do not estimate accuracy on production traffic.
 - **Class-based rules are generic:** A class-based rule matches a broad weakness pattern and may not suit the specific vulnerability it is attached to.
 - **Deduplication limits:** Misconfigurations and secrets reported under different rule IDs by different scanners stay separate, as do non-CVE advisories that share no GHSA alias.
@@ -408,12 +447,12 @@ PatchGap reliably ingests and merges output from six scanners on real projects, 
 
 ## Appendix A: Automated test suite
 
-The automated tests check PatchGap's behavior across its components. `PATCHGAP_LIVE_TRIVY=1 pytest -v` passed **89 / 89** tests in 9.50 s.
+The automated tests check PatchGap's behavior across its components. `PATCHGAP_LIVE_TRIVY=1 pytest -v` passed **115 / 115** tests in 20.17 s.
 
 The suite covers scanner parsing and format detection, Snyk command construction and exit-code handling, Snyk REST pagination against a local stub server, secret redaction, custom adapters, deduplication, KEV/EPSS enrichment, prioritization, the rule engine, every detection template, gap lifecycle and rescan, audit tamper detection, persistence, export, ticketing, the agent tool loop, the CLI, the dashboard API and a live Trivy scan.
 
 <details>
-<summary>All 89 test cases</summary>
+<summary>All 115 test cases</summary>
 
 - `test_snyk_cli_json`
 - `test_snyk_all_projects_list`
@@ -474,11 +513,37 @@ The suite covers scanner parsing and format detection, Snyk command construction
 - `test_every_template_validates[activemq-shell]`
 - `test_every_template_validates[pwnkit]`
 - `test_every_template_validates[xz-backdoor]`
+- `test_every_template_validates[vite-virtual-module]`
+- `test_every_template_validates[toolshell]`
+- `test_every_template_validates[panos-globalprotect]`
+- `test_every_template_validates[cisco-iosxe-webui]`
+- `test_every_template_validates[citrix-adc-traversal]`
+- `test_every_template_validates[fortigate-sslvpn]`
+- `test_every_template_validates[ivanti-path-bypass]`
+- `test_every_template_validates[screenconnect-setup]`
+- `test_every_template_validates[confluence-restore]`
+- `test_every_template_validates[confluence-text-inline]`
+- `test_every_template_validates[f5-bigip-icontrol]`
+- `test_every_template_validates[papercut-setup]`
+- `test_every_template_validates[proxyshell]`
+- `test_every_template_validates[teamcity-auth-bypass]`
+- `test_every_template_validates[sap-metadatauploader]`
+- `test_every_template_validates[fortios-auth-bypass]`
+- `test_every_template_validates[panos-auth-bypass]`
+- `test_every_template_validates[manageengine-logon]`
+- `test_every_template_validates[workspace-one-ssti]`
 - `test_every_template_validates[class-traversal]`
 - `test_every_template_validates[class-sqli]`
 - `test_every_template_validates[class-cmdi]`
 - `test_every_template_validates[class-ssrf]`
 - `test_every_template_validates[class-rce-child]`
+- `test_every_template_validates[class-xss]`
+- `test_every_template_validates[class-xxe]`
+- `test_every_template_validates[class-proto]`
+- `test_every_template_validates[class-crlf]`
+- `test_every_template_validates[class-eval]`
+- `test_every_template_validates[class-ldap]`
+- `test_every_template_validates[class-ssti]`
 - `test_noisy_rule_fails`
 - `test_llm_template_limits`
 - `test_coverage_levels`

@@ -355,8 +355,13 @@ def test_llm_template_limits():
 def test_coverage_levels():
     f = lambda c, cwes=(): Finding(c, "t", "high", "a", cve=c, cwes=list(cwes))
     assert R.coverage_for(f("CVE-2021-44228"))["level"] == "cve-specific"
+    assert R.coverage_for(f("CVE-2026-140097"))["level"] == "cve-specific"
     assert R.coverage_for(f("CVE-2022-37434", ["CWE-94"]))["level"] == "none"
+    assert R.coverage_for(f("CVE-2026-123158", ["CWE-394"]))["level"] == "none"
+    assert "sshd authentication" in R.coverage_for(f("CVE-2026-123158", ["CWE-394"]))["reason"]
     assert R.coverage_for(f("CVE-2030-0001", ["CWE-89"]))["level"] == "class-generic"
+    assert R.coverage_for(f("CVE-2030-0003", ["CWE-79"]))["level"] == "class-generic"
+    assert R.coverage_for(f("CVE-2030-0004", ["CWE-1321"]))["level"] == "class-generic"
     assert R.coverage_for(f("CVE-2030-0002", ["CWE-400"]))["level"] == "none"
 
 
@@ -491,13 +496,13 @@ def test_agent_provider_selection(monkeypatch):
     assert AgentConfig.from_env().provider == "offline-deterministic"
     monkeypatch.setenv("GEMINI_API_KEY", "g-secret")
     c = AgentConfig.from_env()
-    assert (c.provider, c.model) == ("gemini-api", "gemini-helium") and "g-secret" not in repr(c)
+    assert (c.provider, c.model) == ("gemini-api", "gemini-3.5-flash-lite") and "g-secret" not in repr(c)
     monkeypatch.setenv("PATCHGAP_PROVIDER", "openai")
     assert AgentConfig.from_env().provider == "openai-api"
 
 
 def test_gemini_tool_loop(ws, monkeypatch):
-    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-helium", "gemini-api"))
+    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-3.5-flash-lite", "gemini-api"))
     seen = []
     replies = iter([
         {"role": "model", "parts": [{"functionCall": {"name": "list_gaps", "args": {"limit": 2}, "id": "c1"}, "thoughtSignature": "sig"}]},
@@ -514,7 +519,7 @@ def test_gemini_tool_loop(ws, monkeypatch):
 
 
 def test_gemini_fallback_on_error(ws, monkeypatch):
-    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-helium", "gemini-api"))
+    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-3.5-flash-lite", "gemini-api"))
     monkeypatch.setattr(a, "_generate", lambda c, *a, **k: (_ for _ in ()).throw(OSError()))
     assert a.ask("overview").mode == "offline-deterministic"
 
