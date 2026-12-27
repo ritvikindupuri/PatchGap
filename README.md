@@ -27,7 +27,7 @@
 
 Finding a serious vulnerability is the easy part. Patching it often waits on a change freeze, a vendor, or a risky upgrade, and during that wait the exposed service usually has no specific detection watching it. Security teams also juggle overlapping results from several scanners and have to work out which findings deserve temporary protection.
 
-**PatchGap** covers that window. It pulls findings from the scanners a team already runs, merges duplicates, adds asset context and exploitation intelligence, and opens a tracked patch gap for each serious CVE that cannot be fixed yet. For each gap it drafts detection rules and compensating controls, tests the rules against log events, replays historical logs for signs of earlier exploitation, and closes the gap and retires the temporary measures when a rescan shows the CVE is gone. It ships as a Python CLI, a local web dashboard (`patchgap ui`) and a built-in AI assistant (`patchgap agent`).
+**PatchGap** covers that window. It pulls findings from the scanners a team already runs, merges duplicates, adds asset context and exploitation intelligence, and opens a tracked patch gap for each serious CVE that cannot be fixed yet. For each gap it drafts detection rules and compensating controls, tests the rules against log events, replays historical logs for signs of earlier exploitation, and closes the gap and retires the temporary measures when a rescan shows the CVE is gone. It ships as a Python CLI, a local web dashboard and a built-in AI assistant.
 
 The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SOC Interviews](https://www.youtube.com/watch?v=1jBwJzejPso).
 
