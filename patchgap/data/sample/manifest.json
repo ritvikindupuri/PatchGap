@@ -1,0 +1,94 @@
+{
+  "initial": [
+    {
+      "file": "scans/checkout-snyk.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "scans/checkout-trivy.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "scans/checkout-snyk-code.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "scans/storefront-snyk.json",
+      "asset": "storefront"
+    },
+    {
+      "file": "scans/storefront-trivy.json",
+      "asset": "storefront"
+    },
+    {
+      "file": "scans/partner-portal-snyk-container.json",
+      "asset": "partner-portal"
+    },
+    {
+      "file": "scans/wiki-snyk-api.json",
+      "asset": "wiki"
+    },
+    {
+      "file": "scans/ci-controller.sarif",
+      "asset": "ci-controller"
+    },
+    {
+      "file": "scans/broker-trivy.json",
+      "asset": "message-broker"
+    },
+    {
+      "file": "scans/broker.sarif",
+      "asset": "message-broker"
+    },
+    {
+      "file": "scans/billing-trivy.json",
+      "asset": "billing-batch"
+    },
+    {
+      "file": "scans/checkout-grype.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "scans/checkout-osv.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "scans/billing-gitleaks.json",
+      "asset": "billing-batch"
+    },
+    {
+      "file": "scans/billing-checkov.json",
+      "asset": "billing-batch"
+    }
+  ],
+  "rescan": [
+    {
+      "file": "rescan/checkout-snyk.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "rescan/checkout-trivy.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "scans/checkout-snyk-code.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "rescan/storefront-snyk.json",
+      "asset": "storefront"
+    },
+    {
+      "file": "rescan/storefront-trivy.json",
+      "asset": "storefront"
+    },
+    {
+      "file": "rescan/checkout-grype.json",
+      "asset": "checkout-api"
+    },
+    {
+      "file": "rescan/checkout-osv.json",
+      "asset": "checkout-api"
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "jsonapi": {
+    "version": "1.0"
+  },
+  "data": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "issue",
+      "attributes": {
+        "key": "SNYK-JAVA-COMATLASSIANCONFLUENCE-5965658",
+        "title": "Broken Access Control",
+        "type": "package_vulnerability",
+        "status": "open",
+        "ignored": false,
+        "effective_severity_level": "critical",
+        "problems": [
+          {
+            "id": "SNYK-JAVA-COMATLASSIANCONFLUENCE-5965658",
+            "source": "SNYK",
+            "type": "vulnerability"
+          },
+          {
+            "id": "CVE-2023-22515",
+            "source": "NVD",
+            "type": "vulnerability"
+          }
+        ],
+        "classes": [
+          {
+            "id": "CWE-284",
+            "source": "CWE",
+            "type": "weakness"
+          }
+        ],
+        "severities": [
+          {
+            "source": "NVD",
+            "level": "critical",
+            "score": 10.0,
+            "version": "3.1"
+          }
+        ],
+        "coordinates": [
+          {
+            "representations": [
+              {
+                "dependency": {
+                  "package_name": "com.atlassian.confluence:confluence",
+                  "package_version": "8.5.1"
+                }
+              }
+            ],
+            "is_upgradeable": true
+          }
+        ]
+      },
+      "relationships": {
+        "scan_item": {
+          "data": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "type": "project"
+          }
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "issue",
+      "attributes": {
+        "key": "SNYK-JAVA-COMATLASSIANCONFLUENCE-2863292",
+        "title": "Remote Code Execution (RCE)",
+        "type": "package_vulnerability",
+        "status": "open",
+        "ignored": false,
+        "effective_severity_level": "critical",
+        "problems": [
+          {
+            "id": "SNYK-JAVA-COMATLASSIANCONFLUENCE-2863292",
+            "source": "SNYK",
+            "type": "vulnerability"
+          },
+          {
+            "id": "CVE-2022-26134",
+            "source": "NVD",
+            "type": "vulnerability"
+          }
+        ],
+        "classes": [
+          {
+            "id": "CWE-917",
+            "source": "CWE",
+            "type": "weakness"
+          }
+        ],
+        "severities": [
+          {
+            "source": "NVD",
+            "level": "critical",
+            "score": 9.8,
+            "version": "3.1"
+          }
+        ],
+        "coordinates": [
+          {
+            "representations": [
+              {
+                "dependency": {
+                  "package_name": "com.atlassian.confluence:confluence",
+                  "package_version": "7.18.0"
+                }
+              }
+            ],
+            "is_upgradeable": true
+          }
+        ]
+      },
+      "relationships": {
+        "scan_item": {
+          "data": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "type": "project"
+          }
+        }
+      }
+    }
+  ]
+}

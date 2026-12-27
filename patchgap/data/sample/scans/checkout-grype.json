@@ -1,0 +1,375 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "GHSA-jfh8-c2jp-5v3q",
+        "dataSource": "https://github.com/advisories/GHSA-jfh8-c2jp-5v3q",
+        "namespace": "github:language:java",
+        "severity": "Critical",
+        "description": "Remote code injection in Log4j",
+        "cvss": [
+          {
+            "type": "Secondary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H/E:H",
+            "metrics": {
+              "baseScore": 10,
+              "exploitabilityScore": 3.9,
+              "impactScore": 6.1
+            },
+            "vendorMetadata": {}
+          }
+        ],
+        "cwes": [
+          {
+            "cve": "CVE-2021-44228",
+            "cwe": "CWE-20",
+            "source": "security@apache.org",
+            "type": "Secondary"
+          },
+          {
+            "cve": "CVE-2021-44228",
+            "cwe": "CWE-400",
+            "source": "security@apache.org",
+            "type": "Secondary"
+          },
+          {
+            "cve": "CVE-2021-44228",
+            "cwe": "CWE-502",
+            "source": "security@apache.org",
+            "type": "Secondary"
+          },
+          {
+            "cve": "CVE-2021-44228",
+            "cwe": "CWE-917",
+            "source": "nvd@nist.gov",
+            "type": "Secondary"
+          }
+        ],
+        "fix": {
+          "versions": [
+            "2.15.0"
+          ],
+          "state": "fixed",
+          "available": [
+            {
+              "version": "2.15.0",
+              "date": "2021-12-10",
+              "kind": "first-observed"
+            }
+          ]
+        }
+      },
+      "relatedVulnerabilities": [
+        {
+          "id": "CVE-2021-44228",
+          "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228",
+          "namespace": "nvd:cpe",
+          "severity": "Critical",
+          "description": "Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects.",
+          "cvss": [
+            {
+              "source": "nvd@nist.gov",
+              "type": "Primary",
+              "version": "3.1",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+              "metrics": {
+                "baseScore": 10,
+                "exploitabilityScore": 3.9,
+                "impactScore": 6.1
+              },
+              "vendorMetadata": {}
+            },
+            {
+              "source": "nvd@nist.gov",
+              "type": "Primary",
+              "version": "2.0",
+              "vector": "AV:N/AC:M/Au:N/C:C/I:C/A:C",
+              "metrics": {
+                "baseScore": 9.3,
+                "exploitabilityScore": 8.6,
+                "impactScore": 10.1
+              },
+              "vendorMetadata": {}
+            },
+            {
+              "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+              "type": "Secondary",
+              "version": "3.1",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+              "metrics": {
+                "baseScore": 10,
+                "exploitabilityScore": 3.9,
+                "impactScore": 6.1
+              },
+              "vendorMetadata": {}
+            }
+          ],
+          "cwes": [
+            {
+              "cve": "CVE-2021-44228",
+              "cwe": "CWE-20",
+              "source": "security@apache.org",
+              "type": "Secondary"
+            },
+            {
+              "cve": "CVE-2021-44228",
+              "cwe": "CWE-400",
+              "source": "security@apache.org",
+              "type": "Secondary"
+            },
+            {
+              "cve": "CVE-2021-44228",
+              "cwe": "CWE-502",
+              "source": "security@apache.org",
+              "type": "Secondary"
+            },
+            {
+              "cve": "CVE-2021-44228",
+              "cwe": "CWE-917",
+              "source": "nvd@nist.gov",
+              "type": "Secondary"
+            }
+          ]
+        }
+      ],
+      "artifact": {
+        "name": "log4j-core",
+        "version": "2.14.1",
+        "type": "java-archive",
+        "locations": [
+          {
+            "path": "/pom.xml",
+            "accessPath": "/pom.xml",
+            "annotations": {
+              "evidence": "primary"
+            }
+          }
+        ],
+        "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+      }
+    },
+    {
+      "vulnerability": {
+        "id": "GHSA-7rjr-3q55-vv33",
+        "dataSource": "https://github.com/advisories/GHSA-7rjr-3q55-vv33",
+        "namespace": "github:language:java",
+        "severity": "Critical",
+        "description": "Incomplete fix for Apache Log4j vulnerability",
+        "cvss": [
+          {
+            "type": "Secondary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+            "metrics": {
+              "baseScore": 9,
+              "exploitabilityScore": 2.3,
+              "impactScore": 6.1
+            },
+            "vendorMetadata": {}
+          }
+        ],
+        "cwes": [
+          {
+            "cve": "CVE-2021-45046",
+            "cwe": "CWE-917",
+            "source": "security@apache.org",
+            "type": "Secondary"
+          },
+          {
+            "cve": "CVE-2021-45046",
+            "cwe": "CWE-917",
+            "source": "nvd@nist.gov",
+            "type": "Primary"
+          }
+        ],
+        "fix": {
+          "versions": [
+            "2.16.0"
+          ],
+          "state": "fixed",
+          "available": [
+            {
+              "version": "2.16.0",
+              "date": "2021-12-15",
+              "kind": "first-observed"
+            }
+          ]
+        }
+      },
+      "relatedVulnerabilities": [
+        {
+          "id": "CVE-2021-45046",
+          "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2021-45046",
+          "namespace": "nvd:cpe",
+          "severity": "Critical",
+          "description": "It was found that the fix to address CVE-2021-44228 in Apache Log4j 2.15.0 was incomplete in certain non-default configurations. This could allows attackers with control over Thread Context Map (MDC) input data when the logging configuration uses a non-default Pattern Layout with either a Context Lookup (for example, $${ctx:loginId}) or a Thread Context Map pattern (%X, %mdc, or %MDC) to craft malicious input data using a JNDI Lookup pattern resulting in an information leak and remote code execution in some environments and local code execution in all environments. Log4j 2.16.0 (Java 8) and 2.12.2 (Java 7) fix this issue by removing support for message lookup patterns and disabling JNDI functionality by default.",
+          "cvss": [
+            {
+              "source": "nvd@nist.gov",
+              "type": "Primary",
+              "version": "3.1",
+              "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+              "metrics": {
+                "baseScore": 9,
+                "exploitabilityScore": 2.3,
+                "impactScore": 6.1
+              },
+              "vendorMetadata": {}
+            },
+            {
+              "source": "nvd@nist.gov",
+              "type": "Primary",
+              "version": "2.0",
+              "vector": "AV:N/AC:H/Au:N/C:P/I:P/A:P",
+              "metrics": {
+                "baseScore": 5.1,
+                "exploitabilityScore": 5,
+                "impactScore": 6.5
+              },
+              "vendorMetadata": {}
+            },
+            {
+              "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+              "type": "Secondary",
+              "version": "3.1",
+              "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+              "metrics": {
+                "baseScore": 9,
+                "exploitabilityScore": 2.3,
+                "impactScore": 6.1
+              },
+              "vendorMetadata": {}
+            }
+          ],
+          "cwes": [
+            {
+              "cve": "CVE-2021-45046",
+              "cwe": "CWE-917",
+              "source": "security@apache.org",
+              "type": "Secondary"
+            },
+            {
+              "cve": "CVE-2021-45046",
+              "cwe": "CWE-917",
+              "source": "nvd@nist.gov",
+              "type": "Primary"
+            }
+          ]
+        }
+      ],
+      "artifact": {
+        "name": "log4j-core",
+        "version": "2.14.1",
+        "type": "java-archive",
+        "locations": [
+          {
+            "path": "/pom.xml",
+            "accessPath": "/pom.xml",
+            "annotations": {
+              "evidence": "primary"
+            }
+          }
+        ],
+        "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+      }
+    },
+    {
+      "vulnerability": {
+        "id": "GHSA-599f-7c49-w659",
+        "dataSource": "https://github.com/advisories/GHSA-599f-7c49-w659",
+        "namespace": "github:language:java",
+        "severity": "Critical",
+        "description": "Arbitrary code execution in Apache Commons Text",
+        "cvss": [
+          {
+            "type": "Secondary",
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "metrics": {
+              "baseScore": 9.8,
+              "exploitabilityScore": 3.9,
+              "impactScore": 5.9
+            },
+            "vendorMetadata": {}
+          }
+        ],
+        "cwes": [
+          {
+            "cve": "CVE-2022-42889",
+            "cwe": "CWE-94",
+            "source": "nvd@nist.gov",
+            "type": "Primary"
+          }
+        ],
+        "fix": {
+          "versions": [
+            "1.10.0"
+          ],
+          "state": "fixed",
+          "available": [
+            {
+              "version": "1.10.0",
+              "date": "2022-10-15",
+              "kind": "first-observed"
+            }
+          ]
+        }
+      },
+      "relatedVulnerabilities": [
+        {
+          "id": "CVE-2022-42889",
+          "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2022-42889",
+          "namespace": "nvd:cpe",
+          "severity": "Critical",
+          "description": "Apache Commons Text performs variable interpolation, allowing properties to be dynamically evaluated and expanded. The standard format for interpolation is \"${prefix:name}\", where \"prefix\" is used to locate an instance of org.apache.commons.text.lookup.StringLookup that performs the interpolation. Starting with version 1.5 and continuing through 1.9, the set of default Lookup instances included interpolators that could result in arbitrary code execution or contact with remote servers. These lookups are: - \"script\" - execute expressions using the JVM script execution engine (javax.script) - \"dns\" - resolve dns records - \"url\" - load values from urls, including from remote servers Applications using the interpolation defaults in the affected versions may be vulnerable to remote code execution or unintentional contact with remote servers if untrusted configuration values are used. Users are recommended to upgrade to Apache Commons Text 1.10.0, which disables the problematic interpolators by default.",
+          "cvss": [
+            {
+              "source": "nvd@nist.gov",
+              "type": "Primary",
+              "version": "3.1",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+              "metrics": {
+                "baseScore": 9.8,
+                "exploitabilityScore": 3.9,
+                "impactScore": 5.9
+              },
+              "vendorMetadata": {}
+            }
+          ],
+          "cwes": [
+            {
+              "cve": "CVE-2022-42889",
+              "cwe": "CWE-94",
+              "source": "nvd@nist.gov",
+              "type": "Primary"
+            }
+          ]
+        }
+      ],
+      "artifact": {
+        "name": "commons-text",
+        "version": "1.9",
+        "type": "java-archive",
+        "locations": [
+          {
+            "path": "/pom.xml",
+            "accessPath": "/pom.xml",
+            "annotations": {
+              "evidence": "primary"
+            }
+          }
+        ],
+        "purl": "pkg:maven/org.apache.commons/commons-text@1.9"
+      }
+    }
+  ],
+  "source": {
+    "type": "directory",
+    "target": "checkout-api"
+  },
+  "descriptor": {
+    "name": "grype",
+    "version": "0.124.0"
+  }
+}

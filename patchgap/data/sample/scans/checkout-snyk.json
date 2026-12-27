@@ -1,0 +1,147 @@
+{
+  "vulnerabilities": [
+    {
+      "id": "SNYK-JAVA-ORGAPACHELOGGINGLOG4J-2314720",
+      "title": "Remote Code Execution (RCE)",
+      "severity": "critical",
+      "cvssScore": 10.0,
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "packageName": "org.apache.logging.log4j:log4j-core",
+      "moduleName": "org.apache.logging.log4j:log4j-core",
+      "version": "2.14.1",
+      "fixedIn": [
+        "2.15.0"
+      ],
+      "identifiers": {
+        "CVE": [
+          "CVE-2021-44228"
+        ],
+        "CWE": [
+          "CWE-502"
+        ]
+      },
+      "from": [
+        "checkout-api@4.2.0",
+        "org.apache.logging.log4j:log4j-core@2.14.1"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "upgradePath": [
+        false,
+        "org.apache.logging.log4j:log4j-core@2.15.0"
+      ],
+      "description": "Remote Code Execution (RCE)"
+    },
+    {
+      "id": "SNYK-JAVA-ORGAPACHELOGGINGLOG4J-2320014",
+      "title": "Remote Code Execution (RCE)",
+      "severity": "critical",
+      "cvssScore": 9.0,
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "packageName": "org.apache.logging.log4j:log4j-core",
+      "moduleName": "org.apache.logging.log4j:log4j-core",
+      "version": "2.14.1",
+      "fixedIn": [
+        "2.16.0"
+      ],
+      "identifiers": {
+        "CVE": [
+          "CVE-2021-45046"
+        ],
+        "CWE": [
+          "CWE-917"
+        ]
+      },
+      "from": [
+        "checkout-api@4.2.0",
+        "org.apache.logging.log4j:log4j-core@2.14.1"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "upgradePath": [
+        false,
+        "org.apache.logging.log4j:log4j-core@2.16.0"
+      ],
+      "description": "Remote Code Execution (RCE)"
+    },
+    {
+      "id": "SNYK-JAVA-ORGAPACHECOMMONS-3149043",
+      "title": "Arbitrary Code Execution",
+      "severity": "critical",
+      "cvssScore": 9.8,
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "packageName": "org.apache.commons:commons-text",
+      "moduleName": "org.apache.commons:commons-text",
+      "version": "1.9",
+      "fixedIn": [
+        "1.10.0"
+      ],
+      "identifiers": {
+        "CVE": [
+          "CVE-2022-42889"
+        ],
+        "CWE": [
+          "CWE-94"
+        ]
+      },
+      "from": [
+        "checkout-api@4.2.0",
+        "org.apache.commons:commons-text@1.9"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "upgradePath": [
+        false,
+        "org.apache.commons:commons-text@1.10.0"
+      ],
+      "description": "Arbitrary Code Execution"
+    },
+    {
+      "id": "SNYK-JAVA-ORGSPRINGFRAMEWORK-2434828",
+      "title": "Remote Code Execution (RCE)",
+      "severity": "critical",
+      "cvssScore": 9.8,
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "packageName": "org.springframework:spring-webmvc",
+      "moduleName": "org.springframework:spring-webmvc",
+      "version": "5.3.17",
+      "fixedIn": [
+        "5.3.18"
+      ],
+      "identifiers": {
+        "CVE": [
+          "CVE-2022-22965"
+        ],
+        "CWE": [
+          "CWE-94"
+        ]
+      },
+      "from": [
+        "checkout-api@4.2.0",
+        "org.springframework:spring-webmvc@5.3.17"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "upgradePath": [
+        false,
+        "org.springframework:spring-webmvc@5.3.18"
+      ],
+      "description": "Remote Code Execution (RCE)"
+    }
+  ],
+  "ok": false,
+  "dependencyCount": 42,
+  "org": "northwind",
+  "policy": "",
+  "isPrivate": true,
+  "licensesPolicy": null,
+  "packageManager": "maven",
+  "ignoreSettings": null,
+  "summary": "4 vulnerable dependency paths",
+  "filesystemPolicy": false,
+  "uniqueCount": 4,
+  "projectName": "checkout-api",
+  "displayTargetFile": "pom.xml",
+  "hasUnknownVersions": false,
+  "path": "/srv/checkout-api"
+}

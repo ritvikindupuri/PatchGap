@@ -1,0 +1,104 @@
+{
+  "vulnerabilities": [
+    {
+      "id": "SNYK-LINUX-HTTPD-1733938",
+      "title": "Path Traversal",
+      "severity": "high",
+      "cvssScore": 7.5,
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "packageName": "httpd",
+      "moduleName": "httpd",
+      "version": "2.4.49",
+      "fixedIn": [
+        "2.4.51"
+      ],
+      "identifiers": {
+        "CVE": [
+          "CVE-2021-41773"
+        ],
+        "CWE": [
+          "CWE-22"
+        ]
+      },
+      "from": [
+        "docker-image|partner-portal",
+        "httpd@2.4.49"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "upgradePath": [
+        false,
+        "httpd@2.4.51"
+      ],
+      "description": "Path Traversal"
+    }
+  ],
+  "ok": false,
+  "dependencyCount": 42,
+  "org": "northwind",
+  "policy": "",
+  "isPrivate": true,
+  "licensesPolicy": null,
+  "packageManager": "linux",
+  "ignoreSettings": null,
+  "summary": "1 vulnerable dependency paths",
+  "filesystemPolicy": false,
+  "uniqueCount": 1,
+  "projectName": "docker-image|partner-portal",
+  "displayTargetFile": "partner-portal:1.9",
+  "hasUnknownVersions": false,
+  "path": "/srv/docker-image|partner-portal",
+  "applications": [
+    {
+      "vulnerabilities": [
+        {
+          "id": "SNYK-JAVA-ORGAPACHESTRUTS-30045",
+          "title": "Remote Code Execution (RCE)",
+          "severity": "critical",
+          "cvssScore": 10.0,
+          "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "packageName": "org.apache.struts:struts2-core",
+          "moduleName": "org.apache.struts:struts2-core",
+          "version": "2.3.31",
+          "fixedIn": [
+            "2.3.32"
+          ],
+          "identifiers": {
+            "CVE": [
+              "CVE-2017-5638"
+            ],
+            "CWE": [
+              "CWE-20"
+            ]
+          },
+          "from": [
+            "docker-image|partner-portal",
+            "org.apache.struts:struts2-core@2.3.31"
+          ],
+          "isUpgradable": true,
+          "isPatchable": false,
+          "upgradePath": [
+            false,
+            "org.apache.struts:struts2-core@2.3.32"
+          ],
+          "description": "Remote Code Execution (RCE)"
+        }
+      ],
+      "ok": false,
+      "dependencyCount": 42,
+      "org": "northwind",
+      "policy": "",
+      "isPrivate": true,
+      "licensesPolicy": null,
+      "packageManager": "maven",
+      "ignoreSettings": null,
+      "summary": "1 vulnerable dependency paths",
+      "filesystemPolicy": false,
+      "uniqueCount": 1,
+      "projectName": "partner-portal",
+      "displayTargetFile": "/opt/portal/WEB-INF/lib",
+      "hasUnknownVersions": false,
+      "path": "/srv/partner-portal"
+    }
+  ]
+}

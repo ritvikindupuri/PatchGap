@@ -1,0 +1,71 @@
+{
+  "assets": [
+    {
+      "id": "checkout-api",
+      "name": "Checkout API",
+      "owner": "payments-platform",
+      "exposure": "internet",
+      "criticality": "critical",
+      "platform": "kubernetes",
+      "image": "registry.northwind.example/checkout-api:4.2.0",
+      "patch_blocker": "Holiday change freeze; Log4j upgrade needs regression testing"
+    },
+    {
+      "id": "storefront",
+      "name": "Storefront Web",
+      "owner": "web-experience",
+      "exposure": "internet",
+      "criticality": "high",
+      "platform": "kubernetes",
+      "image": "registry.northwind.example/storefront:2.0.0",
+      "patch_blocker": "Next.js minor upgrade blocked by an incompatible auth plugin"
+    },
+    {
+      "id": "partner-portal",
+      "name": "Partner Portal",
+      "owner": "integrations",
+      "exposure": "partner",
+      "criticality": "high",
+      "platform": "vm",
+      "patch_blocker": "Vendor-maintained appliance; patch scheduled for next maintenance window"
+    },
+    {
+      "id": "wiki",
+      "name": "Engineering Wiki",
+      "owner": "it-ops",
+      "exposure": "internet",
+      "criticality": "high",
+      "platform": "vm",
+      "patch_blocker": "Confluence upgrade requires marketplace app compatibility review"
+    },
+    {
+      "id": "ci-controller",
+      "name": "CI Controller",
+      "owner": "developer-platform",
+      "exposure": "internal",
+      "criticality": "critical",
+      "platform": "vm",
+      "patch_blocker": "Jenkins LTS upgrade pending plugin validation"
+    },
+    {
+      "id": "message-broker",
+      "name": "Order Message Broker",
+      "owner": "platform-core",
+      "exposure": "internal",
+      "criticality": "critical",
+      "platform": "kubernetes",
+      "image": "registry.northwind.example/broker:5.15.15",
+      "patch_blocker": "Broker cluster upgrade needs a coordinated cutover"
+    },
+    {
+      "id": "billing-batch",
+      "name": "Billing Batch",
+      "owner": "finance-eng",
+      "exposure": "internal",
+      "criticality": "medium",
+      "platform": "kubernetes",
+      "image": "registry.northwind.example/billing-batch:1.8.0",
+      "patch_blocker": ""
+    }
+  ]
+}

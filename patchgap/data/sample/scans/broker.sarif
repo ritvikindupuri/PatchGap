@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Inventory Scanner",
+          "rules": [
+            {
+              "id": "CVE-2023-46604",
+              "shortDescription": {
+                "text": "Apache ActiveMQ remote code execution"
+              },
+              "properties": {
+                "security-severity": "10.0",
+                "tags": [
+                  "security",
+                  "CVE-2023-46604",
+                  "CWE-502"
+                ],
+                "package": "org.apache.activemq:activemq-broker",
+                "version": "5.15.15",
+                "fixedVersion": "5.15.16"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2023-46604",
+          "level": "error",
+          "message": {
+            "text": "activemq-broker 5.15.15 is affected by CVE-2023-46604"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/opt/activemq/lib/activemq-broker-5.15.15.jar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.DS_Store
+*.tmp
+.env
+.env.*
+.patchgap/
+patchgap-export/
+docs/demo_work/
+frontend/node_modules/
+frontend/.vite/

@@ -1,0 +1,51 @@
+{
+  "vulnerabilities": [
+    {
+      "id": "SNYK-JS-LODASH-1040724",
+      "title": "Code Injection",
+      "severity": "high",
+      "cvssScore": 7.2,
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "packageName": "lodash",
+      "moduleName": "lodash",
+      "version": "4.17.20",
+      "fixedIn": [
+        "4.17.21"
+      ],
+      "identifiers": {
+        "CVE": [
+          "CVE-2021-23337"
+        ],
+        "CWE": [
+          "CWE-94"
+        ]
+      },
+      "from": [
+        "storefront@2.0.0",
+        "lodash@4.17.20"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "upgradePath": [
+        false,
+        "lodash@4.17.21"
+      ],
+      "description": "Code Injection"
+    }
+  ],
+  "ok": false,
+  "dependencyCount": 42,
+  "org": "northwind",
+  "policy": "",
+  "isPrivate": true,
+  "licensesPolicy": null,
+  "packageManager": "npm",
+  "ignoreSettings": null,
+  "summary": "1 vulnerable dependency paths",
+  "filesystemPolicy": false,
+  "uniqueCount": 1,
+  "projectName": "storefront",
+  "displayTargetFile": "package-lock.json",
+  "hasUnknownVersions": false,
+  "path": "/srv/storefront"
+}

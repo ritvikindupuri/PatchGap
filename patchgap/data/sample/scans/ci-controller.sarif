@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Inventory Scanner",
+          "rules": [
+            {
+              "id": "CVE-2024-23897",
+              "shortDescription": {
+                "text": "Jenkins CLI arbitrary file read"
+              },
+              "properties": {
+                "security-severity": "9.8",
+                "tags": [
+                  "security",
+                  "CVE-2024-23897",
+                  "CWE-27"
+                ],
+                "package": "org.jenkins-ci.main:jenkins-core",
+                "version": "2.426.2",
+                "fixedVersion": "2.426.3"
+              }
+            },
+            {
+              "id": "CVE-2024-6387",
+              "shortDescription": {
+                "text": "OpenSSH regreSSHion race condition"
+              },
+              "properties": {
+                "security-severity": "8.1",
+                "tags": [
+                  "security",
+                  "CVE-2024-6387",
+                  "CWE-364"
+                ],
+                "package": "openssh-server",
+                "version": "1:9.2p1-2",
+                "fixedVersion": "1:9.2p1-2+deb12u3"
+              }
+            },
+            {
+              "id": "CVE-2023-4911",
+              "shortDescription": {
+                "text": "GNU C Library buffer overflow"
+              },
+              "properties": {
+                "security-severity": "7.8",
+                "tags": [
+                  "security",
+                  "CVE-2023-4911",
+                  "CWE-122"
+                ],
+                "package": "libc6",
+                "version": "2.36-9",
+                "fixedVersion": "2.36-9+deb12u3"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2024-23897",
+          "level": "error",
+          "message": {
+            "text": "jenkins-core 2.426.2 is affected by CVE-2024-23897"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/usr/share/jenkins/jenkins.war"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-6387",
+          "level": "error",
+          "message": {
+            "text": "openssh-server 1:9.2p1-2 is affected by CVE-2024-6387"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/usr/sbin/sshd"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2023-4911",
+          "level": "error",
+          "message": {
+            "text": "libc6 2.36-9 is affected by CVE-2023-4911"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/lib/x86_64-linux-gnu/libc.so.6"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

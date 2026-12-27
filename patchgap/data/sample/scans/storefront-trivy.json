@@ -1,0 +1,164 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a2b80f-1fe6-7d3f-8205-457e77b5ca17",
+  "CreatedAt": "2026-12-27T15:12:08.67887049Z",
+  "ArtifactName": "fx2/storefront",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Packages": [
+        {
+          "ID": "lodash@4.17.20",
+          "Name": "lodash",
+          "Identifier": {
+            "PURL": "pkg:npm/lodash@4.17.20",
+            "UID": "93829f5b17fa7734"
+          },
+          "Version": "4.17.20",
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 19,
+              "EndLine": 22
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "next@14.2.0",
+          "Name": "next",
+          "Identifier": {
+            "PURL": "pkg:npm/next@14.2.0",
+            "UID": "25531bbf4a804f42"
+          },
+          "Version": "14.2.0",
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 15,
+              "EndLine": 18
+            }
+          ],
+          "AnalyzedBy": "npm"
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2021-23337",
+          "PkgID": "lodash@4.17.20",
+          "PkgName": "lodash",
+          "InstalledVersion": "4.17.20",
+          "FixedVersion": "4.17.21",
+          "Status": "fixed",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2021-23337",
+          "Title": "nodejs-lodash: command injection via template",
+          "Description": "Lodash versions prior to 4.17.21 are vulnerable to Command Injection via the template function.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-94"
+          ],
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+              "V3Score": 7.2
+            },
+            "nvd": {
+              "V2Vector": "AV:N/AC:L/Au:S/C:P/I:P/A:P",
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+              "V2Score": 6.5,
+              "V3Score": 7.2
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+              "V3Score": 7.2
+            }
+          },
+          "PublishedDate": "2021-02-15T13:15:12.56Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-29927",
+          "PkgID": "next@14.2.0",
+          "PkgName": "next",
+          "InstalledVersion": "14.2.0",
+          "FixedVersion": "13.5.9, 14.2.25, 15.2.3, 12.3.5",
+          "Status": "fixed",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2025-29927",
+          "Title": "nextjs: Authorization Bypass in Next.js Middleware",
+          "Description": "Next.js is a React framework for building full-stack web applications. Starting in version 1.11.4 and prior to versions 12.3.5, 13.5.9, 14.2.25, and 15.2.3, it is possible to bypass authorization checks within a Next.js application, if the authorization check occurs in middleware. If patching to a s",
+          "Severity": "CRITICAL",
+          "CweIDs": [
+            "CWE-285",
+            "CWE-863"
+          ],
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+              "V3Score": 9.1
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+              "V3Score": 9.1
+            }
+          },
+          "PublishedDate": "2025-03-21T15:15:42.66Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2024-46982",
+          "PkgID": "next@14.2.0",
+          "PkgName": "next",
+          "InstalledVersion": "14.2.0",
+          "FixedVersion": "13.5.7, 14.2.10",
+          "Status": "fixed",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-46982",
+          "Title": "Next.js Cache Poisoning",
+          "Description": "Next.js is a React framework for building full-stack web applications. By sending a crafted HTTP request, it is possible to poison the cache of a non-dynamic server-side rendered route in the pages router (this does not affect the app router). When this crafted request is sent it could coerce Next.j",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-639"
+          ],
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+              "V3Score": 7.5,
+              "V40Score": 8.7
+            }
+          },
+          "PublishedDate": "2024-09-17T22:15:02.273Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-44578",
+          "PkgID": "next@14.2.0",
+          "PkgName": "next",
+          "InstalledVersion": "14.2.0",
+          "FixedVersion": "15.5.16, 16.2.5",
+          "Status": "fixed",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-44578",
+          "Title": "Next.js: Next.js: Server-Side Request Forgery via crafted WebSocket upgrade requests",
+          "Description": "Next.js is a React framework for building full-stack web applications. From 13.4.13 to before 15.5.16 and 16.2.5, self-hosted applications using the built-in Node.js server can be vulnerable to server-side request forgery through crafted WebSocket upgrade requests. An attacker can cause the server t",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-918"
+          ],
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N",
+              "V3Score": 8.6
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N",
+              "V3Score": 8.6
+            }
+          },
+          "PublishedDate": "2026-05-13T18:16:17.99Z"
+        }
+      ]
+    }
+  ]
+}

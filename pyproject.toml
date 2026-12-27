@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "patchgap"
+version = "1.0.0"
+description = "Coverage for the window between finding a serious vulnerability and patching it"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ritvik Indupuri" }]
+dependencies = [
+    "PyYAML>=6.0",
+    "pySigma>=1.0",
+    "pySigma-backend-splunk>=1.1",
+    "pySigma-backend-kusto>=0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+patchgap = "patchgap.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["patchgap*"]
+
+[tool.setuptools.package-data]
+patchgap = ["ui_static/*", "ui_static/assets/*", "data/*", "data/sample/*", "data/sample/*/*"]
