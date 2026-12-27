@@ -46,7 +46,7 @@ export function IntegrationsView({ ctx }: { ctx: Ctx }) {
               <span className="text-muted">{a.purpose}</span>
               <span className="text-fg-2 num">{count(a.name)} finding{count(a.name) === 1 ? "" : "s"}</span>
               <span className="text-right">
-                {a.ready ? <Badge tone="ok" dot mono={false}>Live scanning ready</Badge> : <Badge mono={false}>Report import</Badge>}
+                {a.ready ? <Badge tone="ok" dot mono={false}>{a.auth ? "Connected" : "Live scanning ready"}</Badge> : <Badge mono={false}>Report import</Badge>}
               </span>
             </div>))}
         </Card>

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -88,7 +89,7 @@ def parse_snyk(data: Any, asset: str) -> list[Finding]:
         sid = str(v.get("id", ""))
         out.append(Finding(
             vuln_id=cve or sid, cve=cve, title=str(v.get("title", sid)),
-            severity=norm_severity(v.get("severity"), cvss), cvss=cvss, asset=asset,
+            severity=norm_severity(v.get("severityWithCritical") or v.get("severity"), cvss), cvss=cvss, asset=asset,
             package=str(v.get("packageName") or v.get("moduleName") or ""),
             version=str(v.get("version", "")),
             fixed_version=", ".join(map(str, fixed)) if isinstance(fixed, list) else str(fixed),
@@ -307,22 +308,55 @@ def snyk_command(mode: str, target: str, out_file: str, binary: str = "snyk",
     return cmd
 
 
+_SNYK_LOGIN: dict[str, tuple[float, bool]] = {}
+
+
+def snyk_cli_logged_in(binary: str | None = None, ttl: float = 300) -> bool:
+    """Ask the Snyk CLI whether it has its own `snyk auth` login. The identity it prints is discarded."""
+    binary = binary or os.environ.get("PATCHGAP_SNYK_BIN") or shutil.which("snyk")
+    if not binary:
+        return False
+    hit = _SNYK_LOGIN.get(binary)
+    if hit and time.monotonic() - hit[0] < ttl:
+        return hit[1]
+    try:
+        ok = subprocess.run([binary, "whoami"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        ok = False
+    _SNYK_LOGIN[binary] = (time.monotonic(), ok)
+    return ok
+
+
+def snyk_auth_mode() -> str:
+    if os.environ.get("SNYK_TOKEN", "").strip():
+        return "token"
+    return "cli-login" if snyk_cli_logged_in() else ""
+
+
 def run_snyk(mode: str, target: str, asset: str, severity: str = "", file: str = "",
              all_projects: bool = False, timeout: int = 900) -> ScanResult:
     token = os.environ.get("SNYK_TOKEN", "").strip()
-    if not token:
-        raise ScannerError("SNYK_TOKEN is not set; export a Snyk API token or import a saved Snyk JSON report")
+    if not token and not snyk_cli_logged_in():
+        raise ScannerError("Snyk is not authenticated; run 'snyk auth', set SNYK_TOKEN, or import a saved Snyk JSON report")
     binary = _binary("snyk")
     with tempfile.TemporaryDirectory(prefix="patchgap-snyk-") as tmp:
         out = os.path.join(tmp, "snyk.json")
         cmd = snyk_command(mode, target, out, binary, severity, file, all_projects)
-        env = dict(os.environ, SNYK_TOKEN=token)
+        env = dict(os.environ, SNYK_TOKEN=token) if token else dict(os.environ)
+        if not token:
+            env.pop("SNYK_TOKEN", None)
         proc = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout)
         # 0 = clean, 1 = vulnerabilities found, 2 = failure, 3 = no supported projects
         if proc.returncode == 3:
             raise ScannerError(f"Snyk found no supported project at {target}")
         if proc.returncode not in (0, 1):
-            detail = (proc.stderr or proc.stdout or "").strip().replace(token, "[redacted]")[-400:]
+            detail = (proc.stderr or proc.stdout or "").strip()
+            if "SNYK-CODE-0005" in detail or "Snyk Code is not supported" in detail:
+                raise ScannerError("Snyk Code is not enabled for this Snyk organization (SNYK-CODE-0005)")
+            if token:
+                detail = detail.replace(token, "[redacted]")
+            detail = detail[-400:]
             raise ScannerError(f"Snyk exited with code {proc.returncode}: {detail}")
         if not os.path.exists(out):
             raise ScannerError("Snyk did not write its JSON output file")
@@ -338,7 +372,7 @@ SNYK_API_VERSION = "2024-10-15"
 def fetch_snyk_issues(org_id: str, asset: str, project_id: str = "", max_pages: int = 50) -> ScanResult:
     token = os.environ.get("SNYK_TOKEN", "").strip()
     if not token:
-        raise ScannerError("SNYK_TOKEN is not set; export a Snyk API token to use the Snyk REST API")
+        raise ScannerError("SNYK_TOKEN is not set; the Snyk REST API needs an API token (the 'snyk auth' login covers CLI scans only)")
     base = os.environ.get("SNYK_API", "https://api.snyk.io").rstrip("/")
     params = {"version": SNYK_API_VERSION, "limit": "100", "status": "open", "ignored": "false"}
     if project_id:
@@ -408,6 +442,6 @@ def scanner_status() -> dict[str, Any]:
     def has(n: str) -> bool:
         return bool(os.environ.get(f"PATCHGAP_{n.upper()}_BIN") or shutil.which(n))
     return {
-        "snyk": {"cli": has("snyk"), "token": bool(os.environ.get("SNYK_TOKEN", "").strip())},
+        "snyk": {"cli": has("snyk"), "token": bool(os.environ.get("SNYK_TOKEN", "").strip()), "auth": snyk_auth_mode()},
         "trivy": {"cli": has("trivy")},
     }

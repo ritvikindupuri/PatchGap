@@ -67,17 +67,20 @@ def logo(name, cx, cy, mw, mh):
             f'xlink:href="data:image/png;base64,{data}"/>')
 
 
-def logo_row(cx, cy, items, gap=16):
-    total = sum(it[1] for it in items) + gap * (len(items) - 1)
-    x = cx - total / 2
+MARK = 48
+CELL = 88
+
+
+def logo_row(cx, cy, items):
+    """Uniform icon-style marks in equal cells, each with a small label underneath."""
+    x = cx - CELL * (len(items) - 1) / 2
     out = []
-    for it in items:
-        name, w, h = it[:3]
-        out.append(logo(name, x + w / 2, cy, w, h))
-        if len(it) > 3:
-            out.append(f'<text x="{x + w / 2:.1f}" y="{cy + h / 2 + 17:.1f}" text-anchor="middle" font-family="{FONT}" '
-                       f'font-size="12" fill="{SUB}">{esc(it[3])}</text>')
-        x += w + gap
+    for name, caption in items:
+        out.append(logo(name, x, cy, MARK, MARK))
+        if caption:
+            out.append(f'<text x="{x:.1f}" y="{cy + MARK / 2 + 18:.1f}" text-anchor="middle" font-family="{FONT}" '
+                   f'font-size="12.5" fill="{SUB}">{esc(caption)}</text>')
+        x += CELL
     return "".join(out)
 
 
@@ -164,7 +167,9 @@ TY, BY = 250, 680
 X0, X1, X2, X3, X4 = 50, 600, 1110, 1620, 2240
 GX, GY, GW, GH = 560, 90, 1410, 840
 p.append(boundary(GX, GY, GW, GH, "#F7F8FA", "#232F3E"))
-p.append(icon("lock", GX + 16, GY + 8, 28, "#232F3E"))
+with open(os.path.join(HERE, "logo.png"), "rb") as f:
+    _mark = base64.b64encode(f.read()).decode()
+p.append(f'<image x="{GX + 14}" y="{GY + 6}" width="32" height="32" xlink:href="data:image/png;base64,{_mark}"/>')
 p.append(text(GX + 54, GY + 30, "PatchGap", 20, True))
 p.append(text(GX + 180, GY + 30, "trust boundary: nothing is deployed automatically", 15, False, SUB))
 
@@ -217,22 +222,22 @@ p.append(arrow([(c(X2) + 80, TY), (c(X2) + 80, 50), (c(X4), 50), (c(X4), TY)], b
 labels.append(label(1800, 50, "analyst questions + advice"))
 
 p.append(logo_card(X0, TY - 20, 300, "#232F3E", "Security Scanners", "Vulnerability, secret and IaC scans", [
-    (44, [("snyk", 52, 50, "Snyk"), ("trivy", 52, 50, "Trivy"), ("grype", 52, 50), ("gitleaks", 52, 50, "Gitleaks")]),
-    (150, [("osv", 96, 40, "OSV-Scanner"), ("checkov", 130, 40)]),
+    (46, [("snyk", "Snyk"), ("trivy", "Trivy"), ("grype", "Grype")]),
+    (146, [("osv", "OSV-Scanner"), ("gitleaks", "Gitleaks"), ("checkov", "Checkov")]),
 ]))
 p.append(logo_card(X0, BY - 20, 200, "#DD344C", "Threat Intelligence", "CISA KEV and EPSS feeds", [
-    (66, [("cisa", 84, 84), ("epss", 150, 40)]),
+    (52, [("cisa", "CISA KEV"), ("epss", "EPSS")]),
 ]))
 p.append(card(X1, TY, "merge", "#ED7100", "Finding Merger", "Deduplicates and enriches findings"))
 p.append(card(X2, TY, "track", "#8C4FFF", "Gap Tracker", "Owns deadlines and rescans"))
-p.append(logo_card(X3, TY, CH, "#1A9C37", "Rule Builder", "Drafts Sigma rules and controls", [(44, [("sigma", 58, 58)])]))
+p.append(logo_card(X3, TY, CH, "#1A9C37", "Rule Builder", "Drafts Sigma rules and controls", [(44, [("sigma", "")])]))
 p.append(card(X3, BY, "flask", "#1A9C37", "Rule Validator", "Tests attack and benign events"))
 p.append(card(X2, BY, "replay", "#DD344C", "Log Replay", "Flags earlier exploitation"))
 p.append(card(X1, BY, "audit", "#7C3AED", "Audit Trail", "Hash-chained record of changes"))
-p.append(logo_card(X4, TY, 190, "#E7157B", "Analyst Workspace", "CLI, dashboard and AI assistant", [(44, [("openai", 52, 50, "OpenAI")])]))
+p.append(logo_card(X4, TY, 190, "#E7157B", "Analyst Workspace", "CLI, dashboard and AI assistant", [(48, [("gemini", "Gemini")])]))
 p.append(logo_card(X4, BY - 110, 300, "#007CBD", "SIEM and Ticketing", "Detection and ticket handoff", [
-    (44, [("sentinel", 56, 48, "Sentinel"), ("splunk", 110, 48), ("falco", 52, 48, "Falco")]),
-    (140, [("jira", 56, 46, "Jira"), ("github", 56, 46, "GitHub")]),
+    (46, [("sentinel", "Sentinel"), ("splunk", "Splunk"), ("falco", "Falco")]),
+    (146, [("jira", "Jira"), ("github", "GitHub")]),
 ]))
 p.append(card(X2, LOGY, "logs", "#687078", "Historical Logs", "Past web and host events"))
 

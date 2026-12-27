@@ -71,7 +71,7 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
   PatchGap exports a report, the validated rule files and the control manifests, and prepares owner tickets for Jira or GitHub Issues. Every change is recorded in a SHA-256 hash-chained audit trail.
 
 * **Built-In AI Assistant:**
-  A tool-using assistant answers questions about gaps, findings, rules and replay results, and can propose a detection draft that must pass the same validation. It uses OpenAI `gpt-4o-mini` when a key is set and a deterministic offline mode otherwise. It only advises and drafts and never deploys anything.
+  A tool-using assistant answers questions about gaps, findings, rules and replay results, and can propose a detection draft that must pass the same validation. It uses Google Gemini (`gemini-helium`) when a key is set, can optionally use OpenAI, and falls back to a deterministic offline mode. It only advises and drafts and never deploys anything.
 
 * **Local Dashboard:**
   `patchgap ui` serves a dashboard for working through patch gaps, reviewing findings and scanner sources, managing integrations and talking to the assistant.
@@ -108,8 +108,8 @@ The idea builds on Andrew Jones's [The Vulnerability Project I Want to See in SO
 | Ticketing | Jira CSV import, GitHub Issues API | Handoff to gap owners |
 | Web dashboard (server) | Python `http.server.ThreadingHTTPServer` | Serves the compiled dashboard and JSON API on `127.0.0.1:8470` |
 | Web dashboard (frontend) | React 19 + TypeScript + Tailwind CSS 4 + `lucide-react` (Vite) | Patch gaps, Findings, Integrations and Assistant views |
-| AI assistant | OpenAI Chat Completions API (`gpt-4o-mini` default) | Tool-using analyst with an offline deterministic fallback |
-| Testing | `pytest` | 78 automated tests |
+| AI assistant | Google Gemini API (`gemini-helium` default), optional OpenAI Chat Completions API | Tool-using analyst with an offline deterministic fallback |
+| Testing | `pytest` | 84 automated tests |
 
 ---
 
@@ -134,14 +134,21 @@ patchgap demo
 ### 2. Set up Snyk (optional)
 
 1. Install the Snyk CLI: `npm install -g snyk` (or follow the [Snyk CLI install guide](https://docs.snyk.io/developer-tools/snyk-cli/install-the-snyk-cli)).
-2. Copy an API token from your Snyk account settings.
-3. Export it before running PatchGap:
+2. Sign in with the Snyk CLI's browser login:
+
+```bash
+snyk auth
+```
+
+PatchGap then runs `snyk test`, `snyk code test` and `snyk container test` through that login. It only checks whether the CLI is signed in with `snyk whoami` and never reads or stores the CLI's credentials. Snyk Code has to be enabled for your Snyk organization.
+
+Alternatively, export a Snyk API token, which takes precedence over the CLI login:
 
 ```bash
 export SNYK_TOKEN="your-snyk-token"
 ```
 
-For a non-US Snyk region, also set `SNYK_API` (for example `https://api.eu.snyk.io`).
+`patchgap scan snyk api` calls the Snyk REST API directly and requires `SNYK_TOKEN`. For a non-US Snyk region, also set `SNYK_API` (for example `https://api.eu.snyk.io`).
 
 ### 3. Set up Trivy (optional)
 
@@ -157,30 +164,33 @@ Confirm it is on your PATH with `trivy --version`.
 
 Install any of [Grype](https://github.com/anchore/grype), [OSV-Scanner](https://github.com/google/osv-scanner), [Gitleaks](https://github.com/gitleaks/gitleaks) or [Checkov](https://github.com/bridgecrewio/checkov) (`pip install checkov`). Run `patchgap integrations` to see which ones are ready. A binary outside PATH can be pointed to with `PATCHGAP_<NAME>_BIN`, such as `PATCHGAP_OSV_SCANNER_BIN`.
 
-### 5. Configure the AI assistant (OpenAI by default)
+### 5. Configure the AI assistant (Gemini by default)
 
-1. Create an API key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys).
+1. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey).
 2. Export it:
 
 ```bash
-export OPENAI_API_KEY="sk-your-key-here"
+export GEMINI_API_KEY="your-gemini-key"
 ```
 
 **Windows (PowerShell):**
 ```powershell
-$env:OPENAI_API_KEY = "sk-your-key-here"
+$env:GEMINI_API_KEY = "your-gemini-key"
 ```
 
 **Optional overrides:**
-- `PATCHGAP_MODEL`: model name (default `gpt-4o-mini`).
-- `PATCHGAP_API_BASE`: any OpenAI-compatible endpoint (default `https://api.openai.com/v1`).
-- **No key set:** the assistant runs in `offline-deterministic` mode with no external calls.
+- `PATCHGAP_MODEL`: model name (default `gemini-helium`). Keys on a paid Gemini tier can use `gemini-4-neon` or `gemini-4-carbon`.
+- `PATCHGAP_FALLBACK_MODEL`: Gemini model used when the primary model is overloaded (default `gemini-3.5-flash-lite`; set `none` to disable).
+- `PATCHGAP_THINKING`: Gemini thinking level (default `low`).
+- `PATCHGAP_PROVIDER=openai`: use OpenAI instead, with `OPENAI_API_KEY` (default model `gpt-4o-mini`).
+- `PATCHGAP_API_BASE`: override the API endpoint of the selected provider.
+- **No key set or API unavailable:** the assistant runs in `offline-deterministic` mode with no external calls.
 
 ---
 
 ## Usage Guide
 
-**Demo Video:** [Watch the 98-second CLI + dashboard demo (docs/demo.mp4)](docs/demo.mp4)
+**Demo Video:** [Watch the 112-second CLI + dashboard demo (docs/demo.mp4)](docs/demo.mp4)
 
 ### Try the sample workspace
 ```bash
@@ -270,7 +280,7 @@ Full per-template results, live scanner output and the test list are in [`docs/R
 
 | Metric | Result |
 |--------|--------|
-| Automated test suite (`pytest`) | **78 / 78 passed** |
+| Automated test suite (`pytest`) | **84 / 84 passed** |
 | Detection templates validated | **24 / 24** |
 | Detection rate on synthetic attack-like events | **100.0%** (166 / 166) |
 | False positives on synthetic benign events | **0 / 12,964** |
@@ -278,9 +288,9 @@ Full per-template results, live scanner output and the test list are in [`docs/R
 | Full sample pipeline | **105.6 ms** |
 | Replay throughput | **499,240 rule evaluations/s** |
 | Audit trail | **SHA-256 chain verified** (69 entries) |
-| Live scanner integrations | Trivy, Grype, OSV-Scanner, Gitleaks and Checkov verified live |
-| Snyk integration | Tested on sample output only; the live Snyk call was not run |
-| OpenAI assistant | Not verified live because the available API key had expired; offline mode verified |
+| Live scanner integrations | Snyk, Trivy, Grype, OSV-Scanner, Gitleaks and Checkov verified live |
+| Snyk integration | Live `snyk test` through the Snyk CLI login returned 44 findings on a sample project |
+| Gemini assistant | Verified live in the CLI and dashboard with `gemini-3.5-flash-lite`; the default `gemini-helium` made tool calls but did not finish a full answer during testing |
 
 The benchmark events are synthetic and were written alongside the templates, so they confirm the rules behave as designed rather than measuring accuracy on production traffic.
 
@@ -288,7 +298,7 @@ The benchmark events are synthetic and were written alongside the templates, so 
 
 ## Known Limits
 
-* **Snyk was not exercised live:** The Snyk integration follows Snyk's documented CLI flags, exit codes and response formats, but no Snyk account was available, so it has only been tested with sample output and stubbed services.
+* **Snyk coverage:** `snyk test` was verified live. Snyk Code was not enabled on the free Snyk organization used for testing, and the container and REST API paths were tested with sample output and stubbed services. The REST API path needs `SNYK_TOKEN`.
 * **Limited curated coverage:** CVE-specific templates exist for 21 CVEs. Other CVEs get a lower-confidence class template or no detection at all.
 * **Synthetic validation:** Passing validation shows a rule matches its test events. Rules should still be tuned against real traffic before deployment.
 * **Log schema:** Replay expects JSON events using Sigma field names. Sentinel output for web logs targets a custom `PatchGapWeb_CL` table, and Splunk output assumes the sourcetypes named in each query. Queries were generated by pySigma but not run inside Splunk or Sentinel.

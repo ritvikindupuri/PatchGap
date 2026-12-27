@@ -110,14 +110,14 @@ window.run=async(title,cmd,out,hold)=>{
   for(const ch of cmd){c.textContent+=ch;await sleep(28)}
   await sleep(350);
   for(const line of out.split('\n')){const s=document.createElement('div');
-    s.className=/validated|VERIFIED|100.0%|openai-api|Closed/.test(line)?'g':/uncovered|FAILED/.test(line)?'r':/-> tool/.test(line)?'u':'';
+    s.className=/validated|VERIFIED|100.0%|gemini-api|openai-api|Closed/.test(line)?'g':/uncovered|FAILED/.test(line)?'r':/-> tool/.test(line)?'u':'';
     s.textContent=line||' ';t.insertBefore(s,k);t.scrollTop=t.scrollHeight;await sleep(35)}
   await sleep(hold)};
 </script></body></html>"""
 
 
 def cli(env, *args):
-    p = subprocess.run([sys.executable, "-m", "patchgap", *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+    p = subprocess.run([sys.executable, "-m", "patchgap", *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
     if p.returncode:
         raise RuntimeError(p.stderr)
     return p.stdout.strip()
@@ -127,6 +127,7 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="pg_demo_"))
     env = dict(os.environ, PATCHGAP_HOME=str(work / "home"))
     ask = "Summarize CVE-2021-44228 and whether its rules passed validation."
+    live_gemini = bool(os.environ.get("GEMINI_API_KEY"))
     steps = [
         ("CLI · Load the sample workspace", "patchgap demo", cli(env, "demo"), 4500),
         ("CLI · Findings merged across scanners", "patchgap findings --scanner snyk --limit 8", cli(env, "findings", "--scanner", "snyk", "--limit", "8"), 3500),
@@ -134,6 +135,8 @@ def main():
         ("CLI · Benchmark the detection rules", "patchgap bench --runs 3", cli(env, "bench", "--runs", "3"), 3500),
         ("CLI · Ask the built-in assistant", f'patchgap agent --ask "{ask}"', cli(env, "agent", "--ask", ask), 5000),
     ]
+    if live_gemini and not steps[-1][2].startswith("[gemini-api"):
+        raise RuntimeError("The CLI assistant did not answer with Gemini: " + steps[-1][2][:200])
     cli(env, "demo")
     srv = subprocess.Popen([sys.executable, "-m", "patchgap", "ui", "--port", str(PORT)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
     time.sleep(2.5)
@@ -175,8 +178,10 @@ def main():
             d.click(pg.get_by_role("button", name="Run benchmark")); pg.wait_for_selector("text=Templates passing"); d.pause(1.8)
             d.click(pg.locator("aside nav button", has_text="Assistant")); d.pause(0.8)
             d.click(pg.get_by_role("button", name="Which patch gap should we handle first, and why?"))
-            pg.wait_for_selector("text=Tool calls", timeout=120000); d.pause(2.5)
-            d.click(pg.locator("main button", has_text="list_gaps").first); d.pause(2.0)
+            pg.wait_for_selector("text=Tool calls", timeout=600000); d.pause(3.0)
+            if live_gemini and not pg.get_by_text("gemini-api ·").count():
+                raise RuntimeError("The dashboard assistant did not answer with Gemini")
+            d.click(pg.locator("main button:has(span.mono)").first); d.pause(2.0)
             video = pg.video
             ctx.close()
             webm = Path(video.path())

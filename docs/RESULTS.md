@@ -4,7 +4,7 @@ Measured on December 27, 2026 on a Linux x86_64 machine (8 vCPUs) with Python 3.
 
 ## Test suite
 
-`PATCHGAP_LIVE_TRIVY=1 pytest -v`: **78 / 78 passed** in 5.41 s.
+`PATCHGAP_LIVE_TRIVY=1 pytest -v`: **84 / 84 passed** in 19.68 s.
 
 The suite covers scanner parsing and format detection, Snyk command construction and exit-code handling, Snyk REST pagination against a local stub server, secret redaction, custom adapters, deduplication, KEV/EPSS enrichment, prioritization, the rule engine, every detection template, gap lifecycle and rescan, audit tamper detection, persistence, export, ticketing, the agent tool loop, the CLI, the dashboard API and a live Trivy scan.
 
@@ -21,6 +21,8 @@ The suite covers scanner parsing and format detection, Snyk command construction
 - `test_snyk_exit_codes[2-False]`
 - `test_snyk_exit_codes[3-False]`
 - `test_snyk_requires_token`
+- `test_snyk_cli_login`
+- `test_snyk_code_unavailable`
 - `test_snyk_api_pagination`
 - `test_trivy_parse_and_secret_redaction`
 - `test_trivy_command`
@@ -84,6 +86,10 @@ The suite covers scanner parsing and format detection, Snyk command construction
 - `test_offline_agent`
 - `test_agent_tool_loop`
 - `test_agent_fallback_on_error`
+- `test_agent_provider_selection`
+- `test_gemini_tool_loop`
+- `test_gemini_fallback_on_error`
+- `test_gemini_model_fallback`
 - `test_cli`
 - `test_ui_api`
 - `test_benchmark`
@@ -100,14 +106,53 @@ The suite covers scanner parsing and format detection, Snyk command construction
 | OSV-Scanner 2.8.1 | Verified live | Source scan |
 | Gitleaks 8.30.1 | Verified live | Directory scan of a throwaway generated key; the secret value was not stored |
 | Checkov 3.4.18 | Verified live | Directory scan of Dockerfile and Kubernetes manifests |
-| Snyk CLI and REST API | **Not run live** | No Snyk token was available. Tested with sample output in Snyk's documented formats, a stub CLI binary and a local stub API server |
+| Snyk CLI 1.1310.0 (`snyk test`) | Verified live | Signed in with `snyk auth` and no `SNYK_TOKEN`; 44 findings on a local npm sample project |
+| Snyk Code | **Not run live** | The free Snyk organization returned SNYK-CODE-0005 (Snyk Code not enabled). Parsing is covered by sample SARIF output |
+| Snyk container and REST API | Sample and stub only | Sample container output and a local stub API server. The REST API path requires `SNYK_TOKEN` |
 | SARIF 2.1.0 | Sample import | Bundled SARIF samples |
 | CISA KEV and EPSS | Verified live | `patchgap intel refresh` fetched KEV 2026.12.23 (1,867 CVEs) and 434,798 EPSS scores |
 | Sigma, Splunk SPL, Sentinel KQL | Converted with pySigma | pySigma 2.5.0, pySigma-backend-splunk 3.3.0, pySigma-backend-kusto 0.4.5. Queries were not executed inside Splunk or Sentinel |
 | Falco | Validated with Falco 0.45.2 | All 5 generated Falco rules passed `falco -V` |
 | Jira | Export only | CSV import file |
 | GitHub Issues | Export and stubbed push | The push path was tested against a local stub server only |
-| OpenAI agent | **Not verified live** | The available API key was rejected by OpenAI as expired. The tool loop is covered by a mocked test and the offline mode was exercised |
+| Gemini assistant | Verified live | Full tool-calling answers in the CLI and dashboard with `gemini-3.5-flash-lite`. The demo video uses this model |
+| Gemini Helium (`gemini-helium`, default) | Partially verified live | Returned valid tool calls, but repeated 503 overloads, timeouts and then the free-tier daily quota prevented a complete answer |
+| OpenAI assistant (optional) | Mocked | Covered by a mocked tool-loop test |
+
+### Live Gemini assistant
+
+`gemini-helium` is the default because it is the strongest generally available Gemini model on the free API tier; `gemini-4-carbon` and `gemini-4-neon` require a paid tier. During testing `gemini-helium` was overloaded and its free-tier daily request quota ran out, so the complete live runs and `docs/demo.mp4` used the fallback model `gemini-3.5-flash-lite`.
+
+```text
+$ patchgap agent --ask "Summarize CVE-2021-44228 and whether its rules passed validation."
+[gemini-api · gemini-3.5-flash-lite]
+  -> tool overview({}): 31 findings, 17 open gaps, 15 validated rules
+  -> tool find_findings({"query": "CVE-2021-44228"}): 1 matching findings
+  -> tool get_gap({"gap": "CVE-2021-44228"}): CVE-2021-44228 on checkout-api: covered, 2 rules, 3 hits
+```
+
+The dashboard assistant answered "Which patch gap should we handle first, and why?" by naming G-75BF25 (CVE-2021-44228, P1) after calling `list_gaps` and `get_gap`.
+
+### Live Snyk run
+
+A small local npm project pinning lodash 4.17.15, minimist 1.2.5 and axios 0.21.0 was scanned through PatchGap using the Snyk CLI's own `snyk auth` login. Nothing was monitored or imported into Snyk.
+
+```text
+$ patchgap integrations
+snyk         Dependencies, code and containers               test,code,container          ready
+
+$ patchgap scan snyk test ./snyk-sample --asset sample-app
+snyk: 44 findings on sample-app
+```
+
+| Measure | Result |
+|---|---|
+| Snyk exit code | 1 (vulnerabilities found) |
+| Findings parsed | 44 of 44 reported |
+| Severity | 2 critical, 17 high, 24 medium, 1 low |
+| Packages | axios 35, lodash 8, minimist 1 |
+| Example | CVE-2021-23337, lodash 4.17.15 fixed in 4.17.21, CVSS 7.2, CWE-94 |
+| Scan time | 11.4 s |
 
 ### Live scanner run
 

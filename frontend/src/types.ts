@@ -18,7 +18,7 @@ export type Finding = {
   package: string; version: string; fixed_version: string; location: string; description: string; scanners: string[];
   sources: { scanner: string; id: string; target: string }[]; intel: Intel; priority: Priority; owner: string; exposure: string;
 };
-export type Adapter = { name: string; label: string; purpose: string; modes: string[]; live: boolean; installed: boolean; token_env: string; ready: boolean };
+export type Adapter = { name: string; label: string; purpose: string; modes: string[]; live: boolean; installed: boolean; token_env: string; auth?: string; ready: boolean };
 export type Bench = {
   templates: number; validated: number; attacks: number; detected: number; detection_rate: number; benign: number;
   false_positives: number; build_ms_p50: number; pipeline_ms: number; replay_ms: number; evaluations_per_sec: number;

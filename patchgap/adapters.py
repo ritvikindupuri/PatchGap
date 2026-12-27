@@ -35,8 +35,12 @@ class Adapter:
     def status(self) -> dict[str, Any]:
         cli = bool(self.binary and (os.environ.get(_env(self.binary)) or shutil.which(self.binary)))
         token = bool(os.environ.get(self.needs_token, "").strip()) if self.needs_token else True
+        auth = ""
+        if self.name == "snyk" and cli:
+            auth = S.snyk_auth_mode()
+            token = bool(auth)
         return {"name": self.name, "label": self.label, "purpose": self.purpose, "modes": self.modes,
-                "live": self.run is not None, "installed": cli, "token_env": self.needs_token,
+                "live": self.run is not None, "installed": cli, "token_env": self.needs_token, "auth": auth,
                 "ready": self.run is not None and cli and token}
 
 

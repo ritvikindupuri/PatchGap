@@ -24,10 +24,11 @@ export function AgentView({ ctx }: { ctx: Ctx }) {
     const r = await act<AgentReply>("agent", "/api/agent", { question: text });
     if (r) setReply(r);
   };
-  const live = state.agent.mode === "openai-api";
+  const shown = reply ?? state.agent;
+  const live = shown.mode !== "offline-deterministic";
   return (
     <Page title="Assistant" subtitle="Ask about your patch gaps. The assistant advises and drafts; it never deploys anything."
-      actions={<Badge tone={live ? "ok" : "neutral"} dot>{live ? state.agent.model : "offline mode"}</Badge>}>
+      actions={<Badge tone={live ? "ok" : "neutral"} dot>{live ? shown.model : "offline mode"}</Badge>}>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask PatchGap…"
           className="h-10 flex-1 rounded-md border border-line bg-surface px-4 text-[13.5px] outline-none placeholder:text-faint focus:border-line-strong" />

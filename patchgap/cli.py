@@ -220,7 +220,7 @@ def _main(a: argparse.Namespace) -> int:
     elif c == "integrations":
         _table([[s["name"], s["purpose"], ",".join(s["modes"]) or "import",
                  "ready" if s["ready"] else ("import only" if not s["live"] else
-                 (f"needs {s['token_env']}" if s["installed"] and s["token_env"] else "CLI not installed"))]
+                 (("needs snyk auth or SNYK_TOKEN" if s["name"] == "snyk" else f"needs {s['token_env']}") if s["installed"] and s["token_env"] else "CLI not installed"))]
                 for s in (x.status() for x in adapters.REGISTRY.values())], ["SCANNER", "PURPOSE", "MODES", "STATE"])
     elif c == "assets":
         ws.set_assets(load_assets(a.file))

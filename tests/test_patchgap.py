@@ -93,10 +93,38 @@ sys.exit({code})""")
         assert "tok-123" not in str(e.value)
 
 
-def test_snyk_requires_token(monkeypatch):
+def test_snyk_requires_token(tmp_path, monkeypatch):
     monkeypatch.delenv("SNYK_TOKEN", raising=False)
+    monkeypatch.setenv("PATCHGAP_SNYK_BIN", fake_bin(tmp_path, "snyk", "sys.exit(2)"))
     with pytest.raises(S.ScannerError, match="SNYK_TOKEN"):
         S.run_snyk("test", ".", "a")
+    assert not adapters.get("snyk").status()["ready"]
+
+
+def test_snyk_cli_login(tmp_path, monkeypatch):
+    b = fake_bin(tmp_path, "snyk", f"""
+assert 'SNYK_TOKEN' not in os.environ
+if sys.argv[1] == 'whoami':
+    print('someone@example.com'); sys.exit(0)
+out = [a.split('=',1)[1] for a in sys.argv if a.startswith('--json-file-output=')][0]
+shutil.copy({str(SC / 'checkout-snyk.json')!r}, out)
+sys.exit(1)""")
+    monkeypatch.delenv("SNYK_TOKEN", raising=False)
+    monkeypatch.setenv("PATCHGAP_SNYK_BIN", b)
+    st = adapters.get("snyk").status()
+    assert st["ready"] and st["auth"] == "cli-login" and "example.com" not in json.dumps(st)
+    assert len(S.run_snyk("test", ".", "a").findings) == 4
+    with pytest.raises(S.ScannerError, match="SNYK_TOKEN"):
+        S.fetch_snyk_issues("o1", "a")
+
+
+def test_snyk_code_unavailable(tmp_path, monkeypatch):
+    b = fake_bin(tmp_path, "snyk", "print('Snyk Code is not supported for your current organization: acme (SNYK-CODE-0005)', file=sys.stderr); sys.exit(2)")
+    monkeypatch.setenv("PATCHGAP_SNYK_BIN", b)
+    monkeypatch.setenv("SNYK_TOKEN", "tok")
+    with pytest.raises(S.ScannerError) as e:
+        S.run_snyk("code", ".", "a")
+    assert "SNYK-CODE-0005" in str(e.value) and "acme" not in str(e.value)
 
 
 def serve(handler):
@@ -365,6 +393,7 @@ def test_offline_agent(ws):
     assert "CVE-2023-22515" in a.ask("any earlier exploitation?").answer
     assert "CVE-2022-37434" in a.ask("which are uncovered").answer
     assert a.ask("overview").tool_calls[0].name == "overview"
+    assert len(a.call("list_gaps", {"status": "open", "limit": 50})[0]) == 17
 
 
 def test_agent_tool_loop(ws, monkeypatch):
@@ -383,6 +412,56 @@ def test_agent_fallback_on_error(ws, monkeypatch):
     a = PatchGapAgent(ws, AgentConfig("k", "http://x", "m", "openai-api"))
     monkeypatch.setattr(a, "_chat", lambda m: (_ for _ in ()).throw(OSError()))
     assert a.ask("overview").mode == "offline-deterministic"
+
+
+def test_agent_provider_selection(monkeypatch):
+    for k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "PATCHGAP_PROVIDER", "PATCHGAP_MODEL", "PATCHGAP_API_BASE"):
+        monkeypatch.delenv(k, raising=False)
+    assert AgentConfig.from_env().provider == "offline-deterministic"
+    monkeypatch.setenv("OPENAI_API_KEY", "o")
+    assert AgentConfig.from_env().provider == "offline-deterministic"
+    monkeypatch.setenv("GEMINI_API_KEY", "g-secret")
+    c = AgentConfig.from_env()
+    assert (c.provider, c.model) == ("gemini-api", "gemini-helium") and "g-secret" not in repr(c)
+    monkeypatch.setenv("PATCHGAP_PROVIDER", "openai")
+    assert AgentConfig.from_env().provider == "openai-api"
+
+
+def test_gemini_tool_loop(ws, monkeypatch):
+    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-helium", "gemini-api"))
+    seen = []
+    replies = iter([
+        {"role": "model", "parts": [{"functionCall": {"name": "list_gaps", "args": {"limit": 2}, "id": "c1"}, "thoughtSignature": "sig"}]},
+        {"role": "model", "parts": [{"text": "hidden", "thought": True}, {"text": "done"}]}])
+
+    def gen(contents, *a, **k):
+        seen.append(json.loads(json.dumps(contents)))
+        return next(replies)
+    monkeypatch.setattr(a, "_generate", gen)
+    r = a.ask("top gaps")
+    assert r.mode == "gemini-api" and r.answer == "done" and r.tool_calls[0].name == "list_gaps"
+    assert seen[1][1]["parts"][0]["thoughtSignature"] == "sig"
+    assert seen[1][2]["parts"][0]["functionResponse"]["id"] == "c1"
+
+
+def test_gemini_fallback_on_error(ws, monkeypatch):
+    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-helium", "gemini-api"))
+    monkeypatch.setattr(a, "_generate", lambda c, *a, **k: (_ for _ in ()).throw(OSError()))
+    assert a.ask("overview").mode == "offline-deterministic"
+
+
+def test_gemini_model_fallback(ws, monkeypatch):
+    from patchgap import agent as A
+    monkeypatch.setattr(A, "_GEMINI_DOWN", {})
+    a = PatchGapAgent(ws, AgentConfig("k", "http://x", "gemini-helium", "gemini-api", "low", "gemini-3.5-flash-lite"))
+
+    def gen(contents, model=None, *rest):
+        if model == "gemini-helium":
+            raise TimeoutError()
+        return {"role": "model", "parts": [{"text": "ok"}]}
+    monkeypatch.setattr(a, "_generate", gen)
+    r = a.ask("overview")
+    assert (r.mode, r.model, r.answer) == ("gemini-api", "gemini-3.5-flash-lite", "ok")
 
 
 def test_cli(tmp_path, capsys):
