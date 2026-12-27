@@ -102,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("scan", help="Run a scanner live")
     s.add_argument("scanner", choices=[n for n, a in adapters.REGISTRY.items() if a.run])
     s.add_argument("mode", help="snyk: test|code|container|api; trivy: fs|image|config|rootfs|repo; grype: dir|image|sbom; "
-                                "osv-scanner: source|image; gitleaks: dir|git; checkov: dir|file")
+                                "osv-scanner: source|image|archive; gitleaks: dir|git; checkov: dir|file")
     s.add_argument("target", help="Path, image, or Snyk org ID for 'snyk api'")
     s.add_argument("--asset", required=True)
     s.add_argument("--severity")

@@ -59,6 +59,14 @@ def _cwes(values: Any) -> list[str]:
 
 # ---------------------------------------------------------------- Snyk parsing
 
+def _snyk_package(v: dict[str, Any]) -> str:
+    name = str(v.get("packageName") or v.get("moduleName") or "")
+    # Snyk may report OS packages as "source/binary".
+    if v.get("packageManager") in ("deb", "rpm", "apk") and "/" in name:
+        return name.split("/")[0]
+    return name
+
+
 def parse_snyk(data: Any, asset: str) -> list[Finding]:
     """Parse `snyk test --json`, `snyk container test --json`, `snyk code test --json` and REST issues."""
     if isinstance(data, list):
@@ -87,10 +95,11 @@ def parse_snyk(data: Any, asset: str) -> list[Finding]:
         cvss = _f(v.get("cvssScore"))
         fixed = v.get("fixedIn") or []
         sid = str(v.get("id", ""))
+        ghsa = next((str(x) for x in ids.get("GHSA") or [] if str(x).startswith("GHSA-")), "")
         out.append(Finding(
-            vuln_id=cve or sid, cve=cve, title=str(v.get("title", sid)),
+            vuln_id=cve or ghsa or sid, cve=cve, title=str(v.get("title", sid)),
             severity=norm_severity(v.get("severityWithCritical") or v.get("severity"), cvss), cvss=cvss, asset=asset,
-            package=str(v.get("packageName") or v.get("moduleName") or ""),
+            package=_snyk_package(v),
             version=str(v.get("version", "")),
             fixed_version=", ".join(map(str, fixed)) if isinstance(fixed, list) else str(fixed),
             cwes=_cwes(ids.get("CWE")), location=target,
@@ -152,6 +161,12 @@ def parse_trivy(data: dict[str, Any], asset: str) -> list[Finding]:
     out: list[Finding] = []
     for r in data.get("Results") or []:
         target = str(r.get("Target", artifact))
+        # OS packages are grouped by source package so they line up with other scanners.
+        upstream: dict[str, str] = {}
+        if r.get("Class") == "os-pkgs":
+            for p in r.get("Packages") or []:
+                if p.get("SrcName"):
+                    upstream[str(p.get("ID") or p.get("Name"))] = str(p["SrcName"])
         for v in r.get("Vulnerabilities") or []:
             vid = str(v.get("VulnerabilityID", ""))
             cve = find_cve(vid)
@@ -165,7 +180,8 @@ def parse_trivy(data: dict[str, Any], asset: str) -> list[Finding]:
             out.append(Finding(
                 vuln_id=cve or vid, cve=cve, title=str(v.get("Title") or vid)[:200],
                 severity=norm_severity(v.get("Severity"), cvss), cvss=cvss, asset=asset,
-                package=str(v.get("PkgName", "")), version=str(v.get("InstalledVersion", "")),
+                package=upstream.get(str(v.get("PkgID") or v.get("PkgName"))) or str(v.get("PkgName", "")),
+                version=str(v.get("InstalledVersion", "")),
                 fixed_version=str(v.get("FixedVersion") or ""), cwes=_cwes(v.get("CweIDs")),
                 location=str(v.get("PkgPath") or target), description=str(v.get("Description", ""))[:600],
                 sources=_src("trivy", vid, target),

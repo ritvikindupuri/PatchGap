@@ -93,6 +93,14 @@ def _cli(name: str, binary: str, mode: str, target: str, asset: str, build: Call
 
 # ---------------------------------------------------------------- Grype
 
+def _grype_package(art: dict[str, Any]) -> str:
+    if art.get("type") in ("deb", "rpm", "apk"):
+        for u in art.get("upstreams") or []:
+            if u.get("name"):
+                return str(u["name"])
+    return str(art.get("name", ""))
+
+
 def parse_grype(data: Any, asset: str) -> list[Finding]:
     out = []
     for m in data.get("matches") or []:
@@ -108,8 +116,9 @@ def parse_grype(data: Any, asset: str) -> list[Finding]:
         loc = ((art.get("locations") or [{}])[0]).get("path", "")
         sev = "low" if str(v.get("severity", "")).lower() == "negligible" else norm_severity(v.get("severity"), cvss)
         desc = str(v.get("description") or "")
-        out.append(Finding(vuln_id=cve or vid, cve=cve, title=(desc.split(". ")[0] or vid)[:160], severity=sev, cvss=cvss,
-                           asset=asset, package=str(art.get("name", "")), version=str(art.get("version", "")),
+        ghsa = next((str(x) for x in [vid, *(r.get("id") for r in rel)] if str(x).startswith("GHSA-")), "")
+        out.append(Finding(vuln_id=cve or ghsa or vid, cve=cve, title=(desc.split(". ")[0] or vid)[:160], severity=sev, cvss=cvss,
+                           asset=asset, package=_grype_package(art), version=str(art.get("version", "")),
                            fixed_version=", ".join((v.get("fix") or {}).get("versions") or []), cwes=cwes,
                            location=loc, description=desc[:600], sources=_src("grype", vid, loc)))
     return merge_findings(out)
@@ -135,16 +144,24 @@ def parse_osv(data: Any, asset: str) -> list[Finding]:
                 ids = g.get("ids") or []
                 v = next((vulns[i] for i in ids if i in vulns), {})
                 vid = str(v.get("id") or (ids[0] if ids else ""))
-                cve = find_cve(g.get("aliases"), v.get("aliases"), vid)
+                cve = find_cve(g.get("aliases"), v.get("aliases"), v.get("upstream"), vid)
                 db = v.get("database_specific") or {}
                 cvss = _f(g.get("max_severity"))
                 fixed = []
+                eco = str(pkg.get("ecosystem") or "")
                 for aff in v.get("affected") or []:
-                    if (aff.get("package") or {}).get("name") != pkg.get("name"):
+                    ap = aff.get("package") or {}
+                    if ap.get("name") != pkg.get("name"):
+                        continue
+                    # Distro advisories list several releases; only this release's fix applies.
+                    aeco = str(ap.get("ecosystem") or "")
+                    if eco and aeco and aeco != eco:
                         continue
                     for rg in aff.get("ranges") or []:
                         fixed += [e["fixed"] for e in rg.get("events") or [] if "fixed" in e]
-                out.append(Finding(vuln_id=cve or vid, cve=cve, title=str(v.get("summary") or vid)[:200],
+                ghsa = next((str(x) for x in [vid, *(g.get("aliases") or []), *(v.get("aliases") or [])]
+                             if str(x).startswith("GHSA-")), "")
+                out.append(Finding(vuln_id=cve or ghsa or vid, cve=cve, title=str(v.get("summary") or vid)[:200],
                                    severity=norm_severity(db.get("severity"), cvss), cvss=cvss, asset=asset,
                                    package=str(pkg.get("name", "")), version=str(pkg.get("version", "")),
                                    fixed_version=", ".join(dict.fromkeys(fixed)), cwes=_cwes(db.get("cwe_ids")),
@@ -155,10 +172,12 @@ def parse_osv(data: Any, asset: str) -> list[Finding]:
 
 def run_osv(mode: str, target: str, asset: str, **_: Any) -> ScanResult:
     def build(b: str, o: str) -> list[str]:
-        base = [b, "scan", mode, "--format", "json", "--output-file", o, "--verbosity", "error"]
-        return base + (["--recursive"] if mode == "source" else []) + [target]
+        cmd = "image" if mode == "archive" else mode
+        base = [b, "scan", cmd, "--format", "json", "--output-file", o, "--verbosity", "error"]
+        extra = ["--recursive"] if mode == "source" else ["--archive"] if mode == "archive" else []
+        return base + extra + [target]
     return _cli("osv-scanner", "osv-scanner", mode, target, asset, build, (0, 1), parse_osv,
-                "image" if mode == "image" else "default")
+                "default" if mode == "source" else "image")
 
 
 # ---------------------------------------------------------------- Gitleaks
@@ -222,7 +241,7 @@ register(Adapter("grype", "Grype", "Container images and SBOMs",
                  ["dir", "image", "sbom"], "grype"))
 register(Adapter("osv-scanner", "OSV-Scanner", "Open-source dependency advisories",
                  lambda d: _is(d, "results") and isinstance(d["results"], list), parse_osv, run_osv,
-                 ["source", "image"], "osv-scanner"))
+                 ["source", "image", "archive"], "osv-scanner"))
 register(Adapter("gitleaks", "Gitleaks", "Leaked secrets",
                  lambda d: isinstance(d, list) and (not d or _is(d[0], "RuleID", "Fingerprint")), parse_gitleaks,
                  run_gitleaks, ["dir", "git"], "gitleaks"))

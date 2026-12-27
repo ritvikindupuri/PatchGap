@@ -215,6 +215,75 @@ def test_merge_dedup():
     assert len(m) == 2 and m[0].scanners == ["grype", "snyk"] and m[0].severity == "critical"
 
 
+def _osv_doc(pkg, vuln, group):
+    return {"results": [{"source": {"path": "/var/lib/dpkg/status"},
+                         "packages": [{"package": pkg, "vulnerabilities": [vuln], "groups": [group]}]}]}
+
+
+def test_os_packages_merge_by_source_package():
+    cve = "CVE-2019-1010022"
+    trivy = {"SchemaVersion": 2, "Results": [{"Target": "img", "Class": "os-pkgs",
+             "Packages": [{"ID": "libc-bin@2.41", "Name": "libc-bin", "SrcName": "glibc"},
+                          {"ID": "libc6@2.41", "Name": "libc6", "SrcName": "glibc"}],
+             "Vulnerabilities": [{"VulnerabilityID": cve, "PkgID": f"{n}@2.41", "PkgName": n, "Severity": "LOW"}
+                                 for n in ("libc-bin", "libc6")]}]}
+    grype = {"matches": [{"vulnerability": {"id": cve, "severity": "Low"},
+                          "artifact": {"name": "libc6", "type": "deb", "upstreams": [{"name": "glibc"}]}}]}
+    osv = _osv_doc({"name": "glibc", "ecosystem": "Debian:13", "os_package_name": "libc-bin"},
+                   {"id": "DEBIAN-" + cve, "upstream": [cve]}, {"ids": ["DEBIAN-" + cve], "aliases": []})
+    snyk = {"vulnerabilities": [{"id": "SNYK-DEBIAN13-GLIBC-1", "identifiers": {"CVE": [cve]},
+                                 "packageName": "glibc/libc6", "packageManager": "deb", "severity": "low"}]}
+    m = merge_findings(S.parse_trivy(trivy, "a") + adapters.parse_grype(grype, "a")
+                       + adapters.parse_osv(osv, "a") + S.parse_snyk(snyk, "a"))
+    assert len(m) == 1 and m[0].package == "glibc" and m[0].cve == cve
+    assert m[0].scanners == ["grype", "osv-scanner", "snyk", "trivy"]
+
+
+def test_language_packages_keep_their_name():
+    trivy = {"SchemaVersion": 2, "Results": [{"Target": "x", "Class": "lang-pkgs",
+             "Packages": [{"ID": "lodash@1", "Name": "lodash", "SrcName": "other"}],
+             "Vulnerabilities": [{"VulnerabilityID": "CVE-2021-23337", "PkgID": "lodash@1", "PkgName": "lodash"}]}]}
+    grype = {"matches": [{"vulnerability": {"id": "CVE-2021-23337"},
+                          "artifact": {"name": "lodash", "type": "npm", "upstreams": [{"name": "other"}]}}]}
+    assert S.parse_trivy(trivy, "a")[0].package == adapters.parse_grype(grype, "a")[0].package == "lodash"
+
+
+def test_osv_fix_comes_from_matching_release():
+    def aff(eco, fixed=None):
+        ev = [{"introduced": "0"}] + ([{"fixed": fixed}] if fixed else [])
+        return {"package": {"name": "glibc", "ecosystem": eco}, "ranges": [{"events": ev}]}
+    v = {"id": "DEBIAN-CVE-2024-0001", "affected": [aff("Debian:12", "2.36-9"), aff("Debian:13")]}
+    g = {"ids": [v["id"]], "aliases": [v["id"]]}
+    assert adapters.parse_osv(_osv_doc({"name": "glibc", "ecosystem": "Debian:13"}, v, g), "a")[0].fixed_version == ""
+    assert adapters.parse_osv(_osv_doc({"name": "glibc", "ecosystem": "Debian:12"}, v, g), "a")[0].fixed_version == "2.36-9"
+
+
+def test_ghsa_alias_merges_non_cve_advisories():
+    ghsa = "GHSA-5p4m-2wfm-xmqj"
+    snyk = {"vulnerabilities": [{"id": "SNYK-JS-JSYAML-1", "identifiers": {"CVE": [], "GHSA": [ghsa]},
+                                 "packageName": "js-yaml", "severity": "high"}]}
+    grype = {"matches": [{"vulnerability": {"id": "X-1", "severity": "High"}, "artifact": {"name": "js-yaml"},
+                          "relatedVulnerabilities": [{"id": ghsa}]}]}
+    osv = _osv_doc({"name": "js-yaml", "ecosystem": "npm"}, {"id": "OTHER-1", "aliases": [ghsa]},
+                   {"ids": ["OTHER-1"], "aliases": ["OTHER-1", ghsa]})
+    m = merge_findings(S.parse_snyk(snyk, "a") + adapters.parse_grype(grype, "a") + adapters.parse_osv(osv, "a"))
+    assert len(m) == 1 and m[0].vuln_id == ghsa and len(m[0].scanners) == 3
+    assert any(s["id"] == "SNYK-JS-JSYAML-1" for s in m[0].sources)
+
+
+def test_osv_archive_mode(tmp_path, monkeypatch):
+    b = fake_bin(tmp_path, "osv-scanner", """
+out = sys.argv[sys.argv.index("--output-file") + 1]
+open(out, "w").write(json.dumps({"results": []}))
+""")
+    monkeypatch.setenv("PATCHGAP_OSV_SCANNER_BIN", b)
+    ad = adapters.get("osv-scanner")
+    assert "archive" in ad.modes
+    r = ad.run("archive", "img.tar", "a")
+    assert r.command[1:3] == ["scan", "image"] and r.command[-2:] == ["--archive", "img.tar"] and r.scope == "image"
+    assert "--archive" not in ad.run("image", "img:1", "a").command
+
+
 # ---------------- intel and priority
 
 def test_intel_snapshot():

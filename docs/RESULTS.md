@@ -4,7 +4,7 @@ Measured on December 27, 2026 on a Linux x86_64 machine (8 vCPUs) with Python 3.
 
 ## Test suite
 
-`PATCHGAP_LIVE_TRIVY=1 pytest -v`: **84 / 84 passed** in 19.68 s.
+`PATCHGAP_LIVE_TRIVY=1 pytest -v`: **89 / 89 passed** in 9.50 s.
 
 The suite covers scanner parsing and format detection, Snyk command construction and exit-code handling, Snyk REST pagination against a local stub server, secret redaction, custom adapters, deduplication, KEV/EPSS enrichment, prioritization, the rule engine, every detection template, gap lifecycle and rescan, audit tamper detection, persistence, export, ticketing, the agent tool loop, the CLI, the dashboard API and a live Trivy scan.
 
@@ -37,6 +37,11 @@ The suite covers scanner parsing and format detection, Snyk command construction
 - `test_custom_adapter`
 - `test_unknown_format`
 - `test_merge_dedup`
+- `test_os_packages_merge_by_source_package`
+- `test_language_packages_keep_their_name`
+- `test_osv_fix_comes_from_matching_release`
+- `test_ghsa_alias_merges_non_cve_advisories`
+- `test_osv_archive_mode`
 - `test_intel_snapshot`
 - `test_priority_tiers`
 - `test_bad_asset`
@@ -103,12 +108,13 @@ The suite covers scanner parsing and format detection, Snyk command construction
 |---|---|---|
 | Trivy 0.77.0 | Verified live | Filesystem, image, secret and config scans, plus a live rescan that closed a gap |
 | Grype 0.124.0 | Verified live | Directory and registry image scans |
-| OSV-Scanner 2.8.1 | Verified live | Source scan |
+| OSV-Scanner 2.8.1 | Verified live | Source scans and container image archive scans |
 | Gitleaks 8.30.1 | Verified live | Directory scan of a throwaway generated key; the secret value was not stored |
 | Checkov 3.4.18 | Verified live | Directory scan of Dockerfile and Kubernetes manifests |
 | Snyk CLI 1.1310.0 (`snyk test`) | Verified live | Signed in with `snyk auth` and no `SNYK_TOKEN`; 44 findings on a local npm sample project |
 | Snyk Code | **Not run live** | The free Snyk organization returned SNYK-CODE-0005 (Snyk Code not enabled). Parsing is covered by sample SARIF output |
-| Snyk container and REST API | Sample and stub only | Sample container output and a local stub API server. The REST API path requires `SNYK_TOKEN` |
+| Snyk container | Verified live | `snyk container test` on the Juice Shop image archive returned 215 findings |
+| Snyk REST API | Sample and stub only | Sample output and a local stub API server. The REST API path requires `SNYK_TOKEN` |
 | SARIF 2.1.0 | Sample import | Bundled SARIF samples |
 | CISA KEV and EPSS | Verified live | `patchgap intel refresh` fetched KEV 2026.12.23 (1,867 CVEs) and 434,798 EPSS scores |
 | Sigma, Splunk SPL, Sentinel KQL | Converted with pySigma | pySigma 2.5.0, pySigma-backend-splunk 3.3.0, pySigma-backend-kusto 0.4.5. Queries were not executed inside Splunk or Sentinel |
@@ -214,6 +220,121 @@ G-9F85F6  CVE-2022-42889 on svc  [closed]
   Control    C-ec952a3d waf       retired  WAF virtual patch
   Control    C-be505a88 admission retired  Kubernetes admission guard
 ```
+
+## Real-world scan validation
+
+Eight real targets were scanned through `patchgap scan` on December 27, 2026. Only source checkouts and image contents were inspected; none of the applications were built, started or exposed. The raw scanner output was then imported into one workspace with `patchgap import` so the counts below reflect the fixes made during this run. Raw reports and the scanned targets are not stored in this repository.
+
+### Targets
+
+| Target | Type | Version or commit | Identifier |
+|---|---|---|---|
+| OWASP Juice Shop | Source (npm) | 20.5.0, 2026-12-19 | `juice-shop/juice-shop@2ce4a9b` |
+| OWASP Juice Shop | Image | `bkimminich/juice-shop:v20.5.0` | `sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09` |
+| DVWA | Source (PHP) | v1.10 development, 2026-12-11 | `digininja/DVWA@5c41a21` |
+| DVWA | Image | `ghcr.io/digininja/dvwa:latest` | `sha256:563ed76f172b2199824bf02a091c22187f9b3771ad022a887979e0bf34ed9d1d` |
+| GoVWA | Source (Go) | 2025-02-20 | `0c34/govwa@4058f79` |
+| nginx | Image | `nginx:1.30.9` | `sha256:3365b0811db5367912f2591c660ec6b4ec3795f3a9e02f675104d1bd25bbb652` |
+| Python | Image | `python:3.14.11-slim` | `sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0` |
+| FathomK8 | Source (npm, Dockerfile) | 2026-11-20 | `ritvikindupuri/FathomK8@7bfbd5f` |
+
+Images were pinned by digest. Trivy and Grype pulled them from the registry, and OSV-Scanner and Snyk read `linux/amd64` tarballs of the same digests. Source targets were shallow clones, except FathomK8, which was exported from a local checkout of that commit. Only aggregate counts are published for FathomK8.
+
+### Per-scanner findings and time
+
+Each cell is the number of findings after PatchGap's normalization, followed by wall-clock scan time. Trivy counts include misconfiguration and secret findings.
+
+| Target | Trivy | Grype | OSV-Scanner | Snyk | Gitleaks | Checkov |
+|---|---|---|---|---|---|---|
+| Juice Shop source | 228 (3.8 s) | 133 (15.5 s) | 160 (2.4 s) | 157 (17.7 s) | 74 (1.9 s) | 145 (70.2 s) |
+| Juice Shop image | 226 (6.8 s) | 169 (12.0 s) | 154 (9.3 s) | 215 (12.9 s) | n/a | n/a |
+| DVWA source | 4 (1.3 s) | 0 (3.3 s) | 0 (0.5 s) | 0 (12.9 s) | 1 (0.8 s) | 10 (5.6 s) |
+| DVWA image | 2,769 (8.7 s) | 454 (32.1 s) | 427 (19.7 s) | not run | n/a | n/a |
+| GoVWA source | 12 (1.2 s) | 3 (3.1 s) | 5 (2.4 s) | 0 (12.2 s) | 0 (0.7 s) | 3 (3.4 s) |
+| nginx image | 275 (19.6 s) | 268 (10.5 s) | 271 (6.3 s) | not run | n/a | n/a |
+| Python image | 135 (2.0 s) | 127 (6.5 s) | 119 (7.2 s) | not run | n/a | n/a |
+| FathomK8 source | 2 (1.2 s) | 0 (3.2 s) | 4 (1.0 s) | 0 (9.3 s) | 0 (0.7 s) | 2 (3.1 s) |
+
+All 37 scans together took 331 s. Times include PatchGap startup and depend on network speed and cached scanner databases.
+
+### Snyk outcomes
+
+Snyk ran through the CLI's `snyk auth` login. Nothing was monitored or imported into Snyk, and image scanning was limited to one image.
+
+| Target | Command | Outcome |
+|---|---|---|
+| Juice Shop source | `snyk test --all-projects` | 157 findings across the root and frontend npm projects |
+| Juice Shop image | `snyk container test docker-archive:...` | 215 findings from the OS layer and two npm applications |
+| DVWA source | `snyk test --all-projects` | 0 findings in the only manifest, a Composer lockfile with 12 dependencies |
+| GoVWA source | `snyk test` | 0 findings across 53 Go modules. The other scanners flagged gin and `golang.org/x/*` modules that GoVWA lists but does not import directly, which is the likely reason Snyk skipped them |
+| FathomK8 source | `snyk test` | 0 findings across 106 npm dependencies |
+
+### Merge and scanner overlap
+
+| Target | Reports | Merged | Vulnerabilities | Misconfigs | Secrets | CVEs | Found by all vuln scanners | Found by 2+ | Found by one |
+|---|---|---|---|---|---|---|---|---|---|
+| Juice Shop source | 897 | 499 | 188 | 232 | 79 | 176 | 130 | 135 | 53 |
+| Juice Shop image | 764 | 291 | 221 | 65 | 5 | 209 | 150 | 170 | 51 |
+| DVWA source | 15 | 15 | 0 | 14 | 1 | 0 | n/a | n/a | n/a |
+| DVWA image | 3,650 | 2,802 | 2,802 | 0 | 0 | 2,771 | 424 | 424 | 2,378 |
+| GoVWA source | 23 | 15 | 10 | 5 | 0 | 10 | 0 | 5 | 5 |
+| nginx image | 814 | 286 | 286 | 0 | 0 | 271 | 260 | 268 | 18 |
+| Python image | 381 | 145 | 145 | 0 | 0 | 130 | 118 | 118 | 27 |
+| FathomK8 source | 8 | 8 | 4 | 4 | 0 | 4 | 0 | 0 | 4 |
+| **Total** | **6,552** | **4,061** | **3,656** | **320** | **85** | **3,571** | | **1,120** | **2,536** |
+
+The CVE total counts each target and CVE pair, so the same CVE on two targets counts twice. There were 3,014 distinct CVEs.
+
+- **DVWA image:** 2,329 of the Trivy-only CVEs come from the `linux-libc-dev` kernel headers package, which Grype and OSV-Scanner do not report. Grype alone reported 15 CVEs in the PHP binaries.
+- **Juice Shop source:** OSV-Scanner alone reported 25 findings, 14 of them in dev-only dependencies. Snyk alone reported 25.
+- **Juice Shop image:** Snyk alone reported 48 findings, mostly from the frontend `package.json`, including the KEV-listed Vite CVE below.
+- **nginx and Python images:** Most Trivy-only entries are Debian `TEMP-` placeholder advisories. On Python, Grype alone reported 9 CVEs in the Python interpreter binary.
+- **GoVWA source:** Trivy alone reported 5 `golang.org/x/text` CVEs.
+- **DVWA source:** No dependency CVEs. DVWA's intentional weaknesses are in its own code, which dependency scanners do not assess.
+- **FathomK8 source:** The 4 CVEs were reported only by OSV-Scanner and sit in dev dependencies. No secrets were found.
+
+### Enrichment and detection coverage
+
+The workspace used a refreshed feed: CISA KEV 2026.12.23 and the full EPSS feed from 2026-12-27. EPSS scores were available for 3,563 of 3,571 target and CVE pairs.
+
+| Target | CVEs | CISA KEV | CVE-specific | Class-based | None |
+|---|---|---|---|---|---|
+| Juice Shop source | 176 | 1 | 0 | 32 | 144 |
+| Juice Shop image | 209 | 1 | 0 | 25 | 184 |
+| DVWA source | 0 | 0 | 0 | 0 | 0 |
+| DVWA image | 2,771 | 1 | 0 | 19 | 2,752 |
+| GoVWA source | 10 | 0 | 0 | 1 | 9 |
+| nginx image | 271 | 0 | 0 | 8 | 263 |
+| Python image | 130 | 0 | 0 | 11 | 119 |
+| FathomK8 source | 4 | 0 | 0 | 2 | 2 |
+| **Total** | **3,571** | **3** | **0** | **98 (2.7%)** | **3,473 (97.3%)** |
+
+Excluding the DVWA image's kernel header CVEs, class-based coverage is 98 of 1,242 (7.9%). None of the 21 CVEs with curated templates appeared in these targets. Most uncovered CVEs are memory-safety or denial-of-service weaknesses, or have no CWE at all (2,228 on the DVWA image).
+
+Two KEV entries were found, and neither has detection coverage:
+
+- CVE-2026-140097 in Vite 8.3.0 (EPSS 0.59, CWE-116) on both Juice Shop targets.
+- CVE-2026-123158 in OpenSSH (EPSS 0.92, CWE-394) on the DVWA image, with no fixed version reported.
+
+### Patch gaps
+
+Gaps were opened under four scenarios. Assets used the default medium criticality.
+
+| Scenario | Gaps opened | CVE-specific | Class-based | None | Rules validated |
+|---|---|---|---|---|---|
+| Internal, default (`patchgap open`) | 1 | 0 | 0 | 1 | 0 / 0 |
+| Internal, `--include-patchable` | 3 | 0 | 0 | 3 | 0 / 0 |
+| Internet-facing, default | 40 | 0 | 5 (12.5%) | 35 | 5 / 5 |
+| Internet-facing, `--include-patchable` | 74 | 0 | 13 (17.6%) | 61 | 13 / 13 |
+
+Opening the 74 gaps took 0.2 s. Exporting that workspace succeeded and its audit chain verified. The validated rules are generic class patterns checked against synthetic events, so they are a starting point rather than confirmed detection of these specific CVEs.
+
+### Fixes made during this run
+
+- OS package findings are now keyed by source package, so Trivy's and Grype's binary packages (such as `libc6`) merge with OSV-Scanner's and Snyk's source packages (such as `glibc`).
+- OSV-Scanner fixed versions are taken only from the matching ecosystem and distribution release.
+- Advisories without a CVE merge on a shared GHSA alias.
+- OSV-Scanner gained an `archive` mode for scanning a saved image tarball without a Docker daemon.
 
 ## Benchmark
 
